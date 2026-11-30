@@ -49,7 +49,7 @@ Backend unit tests live in `tests/LamprosInsights.Application.Tests` (xUnit, han
 
 ## Configuration
 
-Copy `LamprosInsights.Api/appsettings.Development.json.example` to `appsettings.Development.json` (gitignored) and set `ConnectionStrings:DefaultConnection` and `OpenAI:ApiKey`. `OpenAIProvider` reads `OpenAI:ApiKey` directly from `IConfiguration`; `OpenAIOptions` and `OpenAIServiceCollectionExtensions` are empty placeholders.
+Copy `LamprosInsights.Api/appsettings.Development.json.example` to `appsettings.Development.json` (gitignored) and set `ConnectionStrings:DefaultConnection`, `ConnectionStrings:AnalyticsReadOnly`, and `OpenAI:ApiKey`. `DefaultConnection` is owner-level and used by EF/migrations only. `AnalyticsReadOnly` is used by `SqlServerSqlExecutor` and `SqlServerSchemaProvider` (AI SQL execution + schema discovery) and must use the read-only principal (setup: `docs/database/read-only-principal.md`); there is no fallback to `DefaultConnection`. `OpenAIProvider` reads `OpenAI:ApiKey` directly from `IConfiguration`; `OpenAIOptions` and `OpenAIServiceCollectionExtensions` are empty placeholders.
 
 ## Architecture: the question → SQL → results pipeline
 

@@ -23,6 +23,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             config.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["ConnectionStrings:DefaultConnection"] = "Server=localhost;Database=Dummy;Trusted_Connection=True;",
+                ["ConnectionStrings:AnalyticsReadOnly"] = "Server=localhost;Database=Dummy;User ID=dummy;Password=dummy;",
                 ["OpenAI:ApiKey"] = "dummy-key"
             }));
 

@@ -15,9 +15,9 @@ public class SqlServerSchemaProvider : ISchemaProvider
         IConfiguration configuration)
     {
         _connectionString =
-            configuration.GetConnectionString("DefaultConnection")
+            configuration.GetConnectionString(ConnectionStringNames.AnalyticsReadOnly)
             ?? throw new InvalidOperationException(
-                "Database connection string not found.");
+                "Connection string 'ConnectionStrings:AnalyticsReadOnly' is not configured.");
     }
 
     public Task<DatabaseSchema> GetSchemaAsync(CancellationToken cancellationToken = default)

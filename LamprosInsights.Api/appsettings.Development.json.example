@@ -6,7 +6,8 @@
     }
   },
   "ConnectionStrings": {
-    "DefaultConnection": "Server=YOUR_SERVER;Database=LamprosInsightsDb;Trusted_Connection=True;TrustServerCertificate=True;"
+    "DefaultConnection": "Server=YOUR_SERVER;Database=LamprosInsightsDb;Trusted_Connection=True;TrustServerCertificate=True;",
+    "AnalyticsReadOnly": "Server=YOUR_SERVER;Database=LamprosInsightsDb;User ID=lampros_query_reader;Password=YOUR_READONLY_PASSWORD;TrustServerCertificate=True;Application Name=LamprosInsights.Query;"
   },
   "OpenAI": {
     "ApiKey": "YOUR_OPENAI_API_KEY"

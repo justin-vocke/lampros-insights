@@ -20,9 +20,9 @@ namespace LamprosInsights.Infrastructure.Persistence.SqlExecution
             IOptions<QueryExecutionOptions> options)
         {
             _connectionString =
-                configuration.GetConnectionString("DefaultConnection")
+                configuration.GetConnectionString(ConnectionStringNames.AnalyticsReadOnly)
                 ?? throw new InvalidOperationException(
-                    "Connection string not configured.");
+                    "Connection string 'ConnectionStrings:AnalyticsReadOnly' is not configured.");
             _options = options.Value;
         }
 
