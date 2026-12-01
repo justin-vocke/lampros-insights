@@ -1,5 +1,4 @@
-﻿using System.Data;
-using System.Text;
+using System.Data;
 using LamprosInsights.Application.Features.Analytics.Abstractions;
 using LamprosInsights.Application.Features.Analytics.Exceptions;
 using LamprosInsights.Application.Features.Analytics.Models;
@@ -21,16 +20,12 @@ public class SqlServerSchemaProvider : ISchemaProvider
                 "Connection string 'ConnectionStrings:AnalyticsReadOnly' is not configured.");
     }
 
-    public Task<DatabaseSchema> GetSchemaAsync(CancellationToken cancellationToken = default)
-    {
-        throw new NotImplementedException();
-    }
-
-    public async Task<string> GetSchemaContextAsync(
+    public async Task<DatabaseSchema> GetSchemaAsync(
         CancellationToken cancellationToken = default)
     {
         const string sql = """
             SELECT
+                TABLE_SCHEMA,
                 TABLE_NAME,
                 COLUMN_NAME,
                 DATA_TYPE
@@ -40,7 +35,8 @@ public class SqlServerSchemaProvider : ISchemaProvider
                 ORDINAL_POSITION
             """;
 
-        var schema = new Dictionary<string, List<string>>();
+        var schema = new DatabaseSchema();
+        var tables = new Dictionary<(string Schema, string Name), TableSchema>();
 
         try
         {
@@ -57,17 +53,27 @@ public class SqlServerSchemaProvider : ISchemaProvider
 
             while (await reader.ReadAsync(cancellationToken))
             {
-                var tableName = reader.GetString(0);
-                var columnName = reader.GetString(1);
-                var dataType = reader.GetString(2);
+                var schemaName = reader.GetString(0);
+                var tableName = reader.GetString(1);
+                var columnName = reader.GetString(2);
+                var dataType = reader.GetString(3);
 
-                if (!schema.ContainsKey(tableName))
+                if (!tables.TryGetValue((schemaName, tableName), out var table))
                 {
-                    schema[tableName] = [];
+                    table = new TableSchema
+                    {
+                        SchemaName = schemaName,
+                        Name = tableName
+                    };
+                    tables[(schemaName, tableName)] = table;
+                    schema.Tables.Add(table);
                 }
 
-                schema[tableName]
-                    .Add($"- {columnName} ({dataType})");
+                table.Columns.Add(new ColumnSchema
+                {
+                    Name = columnName,
+                    DataType = dataType
+                });
             }
         }
         catch (SqlException ex) when (cancellationToken.IsCancellationRequested)
@@ -79,20 +85,6 @@ public class SqlServerSchemaProvider : ISchemaProvider
             throw new DataSourceException(ex.Number, ex);
         }
 
-        var sb = new StringBuilder();
-
-        foreach (var table in schema)
-        {
-            sb.AppendLine($"Table: {table.Key}");
-
-            foreach (var column in table.Value)
-            {
-                sb.AppendLine(column);
-            }
-
-            sb.AppendLine();
-        }
-
-        return sb.ToString();
+        return schema;
     }
 }

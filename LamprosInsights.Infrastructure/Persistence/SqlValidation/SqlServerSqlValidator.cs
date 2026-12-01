@@ -1,4 +1,5 @@
 using LamprosInsights.Application.Features.Analytics.Dtos;
+using LamprosInsights.Application.Features.Analytics.Models;
 using LamprosInsights.Application.Features.Analytics.Validation;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
@@ -8,15 +9,19 @@ namespace LamprosInsights.Infrastructure.Persistence.SqlValidation;
 /// Validates AI-generated SQL for SQL Server. The SQL is parsed with the official
 /// T-SQL parser (ScriptDom, SQL Server 2022 grammar), then rejected on syntax errors,
 /// when it is not exactly one statement in one batch, or when it violates the read-only
-/// policy (<see cref="SqlServerReadOnlyPolicy"/>). Comments are allowed because the parser
-/// treats them as trivia.
+/// policy (<see cref="SqlServerReadOnlyPolicy"/>). If the read-only policy passes, the schema-aware
+/// reference policy (<see cref="SqlServerReferencePolicy"/>) checks referenced tables, functions,
+/// hints and (where certain) columns against the supplied <see cref="DatabaseSchema"/>.
+/// Comments are allowed because the parser treats them as trivia.
 /// </summary>
 public sealed class SqlServerSqlValidator : ISqlValidator
 {
     private const int MaxReportedSyntaxErrors = 3;
 
-    public SqlValidationResult Validate(string sql)
+    public SqlValidationResult Validate(string sql, DatabaseSchema schema)
     {
+        ArgumentNullException.ThrowIfNull(schema);
+
         var result = new SqlValidationResult();
 
         if (string.IsNullOrWhiteSpace(sql))
@@ -58,7 +63,17 @@ public sealed class SqlServerSqlValidator : ISqlValidator
             return result;
         }
 
-        result.Errors.AddRange(SqlServerReadOnlyPolicy.Evaluate(script.Batches[0].Statements[0]));
+        var statement = script.Batches[0].Statements[0];
+
+        var readOnlyErrors = SqlServerReadOnlyPolicy.Evaluate(statement);
+        if (readOnlyErrors.Count > 0)
+        {
+            result.Errors.AddRange(readOnlyErrors);
+            return result;
+        }
+
+        // The read-only policy only passes SelectStatement.
+        result.Errors.AddRange(SqlServerReferencePolicy.Evaluate((SelectStatement)statement, schema));
 
         return result;
     }

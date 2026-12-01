@@ -1,5 +1,6 @@
 using LamprosInsights.Application.Features.Analytics.Exceptions;
 using LamprosInsights.Application.Features.Analytics.Dtos;
+using LamprosInsights.Application.Features.Analytics.Models;
 using LamprosInsights.Application.Features.Analytics.Prompts;
 using LamprosInsights.Application.Features.Analytics.Services;
 using LamprosInsights.Application.Tests.Fakes;
@@ -61,12 +62,28 @@ public class AnalyticsServiceTests
     [Fact]
     public async Task GenerateSqlAsync_SendsSchemaAndQuestionToAIProvider()
     {
-        _schemaProvider.SchemaContext = "Table: Orders (Id int, Total decimal)";
+        _schemaProvider.Schema = new DatabaseSchema
+        {
+            Tables =
+            [
+                new TableSchema
+                {
+                    SchemaName = "dbo",
+                    Name = "Orders",
+                    Columns =
+                    [
+                        new ColumnSchema { Name = "Id", DataType = "int" },
+                        new ColumnSchema { Name = "Total", DataType = "decimal" }
+                    ]
+                }
+            ]
+        };
 
         await CreateService().GenerateSqlAsync("What is total revenue?");
 
         Assert.NotNull(_aiProvider.ReceivedPrompt);
-        Assert.Contains("Table: Orders (Id int, Total decimal)", _aiProvider.ReceivedPrompt);
+        Assert.Contains("Table: Orders", _aiProvider.ReceivedPrompt);
+        Assert.Contains("- Total (decimal)", _aiProvider.ReceivedPrompt);
         Assert.Contains("What is total revenue?", _aiProvider.ReceivedPrompt);
     }
 
@@ -80,6 +97,22 @@ public class AnalyticsServiceTests
         Assert.Equal(cts.Token, _schemaProvider.ReceivedToken);
         Assert.Equal(cts.Token, _aiProvider.ReceivedToken);
         Assert.Equal(cts.Token, _executor.ReceivedToken);
+    }
+
+    [Fact]
+    public async Task GenerateSqlAsync_FetchesSchemaOncePerRequest()
+    {
+        await CreateService().GenerateSqlAsync("Any question");
+
+        Assert.Equal(1, _schemaProvider.CallCount);
+    }
+
+    [Fact]
+    public async Task GenerateSqlAsync_PassesTheSameSchemaSnapshotToTheValidator()
+    {
+        await CreateService().GenerateSqlAsync("Any question");
+
+        Assert.Same(_schemaProvider.Schema, _validator.ReceivedSchema);
     }
 
     [Fact]
