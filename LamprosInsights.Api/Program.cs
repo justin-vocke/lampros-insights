@@ -7,6 +7,7 @@ using LamprosInsights.Infrastructure.AI.OpenAI;
 using LamprosInsights.Infrastructure.Persistence;
 using LamprosInsights.Infrastructure.Persistence.Schema;
 using LamprosInsights.Infrastructure.Persistence.SqlExecution;
+using LamprosInsights.Infrastructure.Persistence.SqlValidation;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -39,7 +40,7 @@ builder.Services.AddScoped<
 
 builder.Services.AddScoped<
     ISqlValidator,
-    SqlValidator>();
+    SqlServerSqlValidator>();
 
 builder.Services.AddScoped<
     ISqlExecutor,

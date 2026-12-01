@@ -45,7 +45,7 @@ Tests (from repo root):
 ```
 dotnet test LamprosInsights.sln
 ```
-Backend unit tests live in `tests/LamprosInsights.Application.Tests` (xUnit, hand-written fakes in `Fakes/`, no mocking library). Skipped tests document known validator limitations to be fixed by parser-based validation. There are no frontend or integration tests yet.
+Backend unit tests live in `tests/LamprosInsights.Application.Tests` (xUnit, hand-written fakes in `Fakes/`, no mocking library). SQL validator tests live in `tests/LamprosInsights.Infrastructure.Tests`; the remaining skipped test documents a keyword-matching limitation to be fixed in LAM-66. There are no frontend or integration tests yet.
 
 ## Configuration
 
@@ -58,12 +58,12 @@ The single vertical slice is `POST /api/analytics/generate-sql` (`AnalyticsContr
 1. `ISchemaProvider.GetSchemaContextAsync` — `SqlServerSchemaProvider` reads `INFORMATION_SCHEMA.COLUMNS` and formats it as plain text for the prompt. (A structured `GetSchemaAsync` returning `DatabaseSchema`/`TableSchema`/`ColumnSchema` models is in progress and currently throws `NotImplementedException`.)
 2. `AnalyticsPromptBuilder.BuildSqlGenerationPrompt` — all prompts are centralized in `Application/Features/Analytics/Prompts/`.
 3. `IAIProvider.GenerateSqlAsync` — `Infrastructure/AI/OpenAI/OpenAIProvider` returns raw SQL text.
-4. `ISqlValidator.Validate` — `SqlValidator` is a list of rule delegates (must start with SELECT, no forbidden keywords like DROP/DELETE/UPDATE/INSERT/ALTER/EXEC, no comments).
+4. `ISqlValidator.Validate` — `SqlServerSqlValidator` (Infrastructure, ADR 0003) parses with ScriptDom (`TSql160Parser`), rejects syntax errors and multiple statements/batches, then still applies interim string rules (must start with SELECT, no forbidden keywords like DROP/DELETE/UPDATE/INSERT/ALTER/EXEC, no comments) until LAM-66 replaces them with an AST allow-list.
    Invalid SQL is returned to the caller with errors and is never executed.
   
-   **Current limitation:** Validation currently relies on basic
-   keyword and string-based checks. It is not yet a comprehensive
-   SQL syntax/statement-structure validation layer.
+   **Current limitation:** Validation is now parser-based for syntax
+   and statement count, but the statement-type policy is still
+   keyword-based until LAM-66 (AST allow-list).
 
    **Required security standard:** SQL validation must account for
    SQL syntax and statement structure, not rely exclusively on
