@@ -16,7 +16,8 @@ Accepted
 - A new parser instance is created per call; no parser state is shared.
 - Syntax errors are returned as safe, actionable messages (line, column, parser message). They only quote the generated SQL the user already sees. At most 3 errors are reported.
 - Exactly one batch containing exactly one statement is required.
-- The interim string rules (must start with SELECT, forbidden keywords, no comments) are retained until LAM-66 replaces them with an AST allow-list.
+- The interim string rules (must start with SELECT, forbidden keywords, no comments) were retained after LAM-65 (superseded by the LAM-66 amendment below).
+- (Amendment, LAM-66.) The interim string rules are removed and replaced by `SqlServerReadOnlyPolicy`: an allow-list at statement level (only `SelectStatement`, covering CTEs and set operations; everything else, including procedure calls without `EXEC`, is rejected) plus a targeted deny-list inside the SELECT (`SELECT ... INTO`, OPENROWSET/BULK, OPENDATASOURCE, OPENQUERY, linked-server four-part names). Comments are allowed because the parser treats them as trivia. A full node-type allow-list was rejected as brittle (hundreds of expression types), and a pure deny-list would have the same weakness as keyword matching. Database permissions (ADR 0002) backstop anything the inner deny-list misses.
 - Database permissions (ADR 0002) remain the final defense.
 
 ## Alternatives considered
@@ -32,10 +33,11 @@ Accepted
 - New dependency (a few MB).
 - Validator tests live in `LamprosInsights.Infrastructure.Tests`.
 - The parser version must track the target SQL Server version.
-- Keyword false positives remain until LAM-66.
+- Keyword false positives are eliminated: identifiers, string literals and comments are no longer matched textually.
+- Constructs inside a SELECT are deny-listed; new dangerous constructs must be added to the policy.
 
 ## Revisit when
 
 - A second SQL dialect or data source type is added (LAM-33): consider per-dialect validators or separating policy from parsing.
 - The target SQL Server version changes: update the parser class.
-- LAM-66/67 extend the policy on the AST.
+- LAM-67 extends the policy on the AST (referenced tables/columns, cross-database names, query hints).

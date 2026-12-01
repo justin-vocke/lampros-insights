@@ -6,33 +6,14 @@ namespace LamprosInsights.Infrastructure.Persistence.SqlValidation;
 
 /// <summary>
 /// Validates AI-generated SQL for SQL Server. The SQL is parsed with the official
-/// T-SQL parser (ScriptDom, SQL Server 2022 grammar) and rejected on syntax errors
-/// or when it is not exactly one statement in one batch. The remaining string rules
-/// are interim and will be replaced by an AST-based policy (LAM-66).
+/// T-SQL parser (ScriptDom, SQL Server 2022 grammar), then rejected on syntax errors,
+/// when it is not exactly one statement in one batch, or when it violates the read-only
+/// policy (<see cref="SqlServerReadOnlyPolicy"/>). Comments are allowed because the parser
+/// treats them as trivia.
 /// </summary>
 public sealed class SqlServerSqlValidator : ISqlValidator
 {
     private const int MaxReportedSyntaxErrors = 3;
-
-    private delegate string? SqlRule(string sql);
-
-    private static readonly string[] Forbidden =
-    {
-        "DROP", "DELETE", "UPDATE", "INSERT", "ALTER", "TRUNCATE", "EXEC", "EXECUTE"
-    };
-
-    // Interim string rules, retained unchanged until LAM-66 replaces them with an AST allow-list.
-    private readonly List<SqlRule> _rules;
-
-    public SqlServerSqlValidator()
-    {
-        _rules = new List<SqlRule>
-        {
-            MustStartWithSelect,
-            MustNotContainForbiddenKeywords,
-            MustNotContainComments
-        };
-    }
 
     public SqlValidationResult Validate(string sql)
     {
@@ -77,46 +58,8 @@ public sealed class SqlServerSqlValidator : ISqlValidator
             return result;
         }
 
-        var normalized = NormalizeSql(sql);
-
-        foreach (var rule in _rules)
-        {
-            var error = rule(normalized);
-            if (error != null)
-                result.Errors.Add(error);
-        }
+        result.Errors.AddRange(SqlServerReadOnlyPolicy.Evaluate(script.Batches[0].Statements[0]));
 
         return result;
-    }
-
-    private static string NormalizeSql(string sql)
-        => sql.Trim().ToUpperInvariant();
-
-    private static string? MustStartWithSelect(string sql)
-    {
-        return sql.StartsWith("SELECT")
-            ? null
-            : "SQL must begin with SELECT statement";
-    }
-
-    private static string? MustNotContainForbiddenKeywords(string sql)
-    {
-        foreach (var keyword in Forbidden)
-        {
-            //TODO: Want a more robust check that doesn't use Contains, as this could become a false positive based on
-            //incoming SQL.
-            if (sql.Contains(keyword, StringComparison.OrdinalIgnoreCase))
-                return $"SQL cannot contain {keyword}";
-        }
-
-        return null;
-    }
-
-    private static string? MustNotContainComments(string sql)
-    {
-        if (sql.Contains("--") || sql.Contains("/*") || sql.Contains("*/"))
-            return "SQL comments are not allowed";
-
-        return null;
     }
 }
