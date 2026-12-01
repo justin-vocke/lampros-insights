@@ -82,6 +82,10 @@ namespace LamprosInsights.Infrastructure.Persistence.SqlExecution
             {
                 throw new QueryTimeoutException(_options.CommandTimeoutSeconds, ex);
             }
+            catch (SqlException ex)
+            {
+                throw new DataSourceException(ex.Number, ex);
+            }
         }
     }
 }

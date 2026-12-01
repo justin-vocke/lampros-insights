@@ -1,4 +1,6 @@
 ﻿using LamprosInsights.Application.Features.Analytics.Abstractions;
+using LamprosInsights.Application.Features.Analytics.Exceptions;
+using System.ClientModel;
 using Microsoft.Extensions.Configuration;
 using OpenAI.Chat;
 using System;
@@ -30,13 +32,20 @@ namespace LamprosInsights.Infrastructure.AI.OpenAI
             string prompt,
             CancellationToken cancellationToken = default)
         {
-            var completion = await _chatClient.CompleteChatAsync(
-                [
-                    new UserChatMessage(prompt)
-                ],
-                cancellationToken: cancellationToken);
+            try
+            {
+                var completion = await _chatClient.CompleteChatAsync(
+                    [
+                        new UserChatMessage(prompt)
+                    ],
+                    cancellationToken: cancellationToken);
 
-            return completion.Value.Content[0].Text;
+                return completion.Value.Content[0].Text;
+            }
+            catch (ClientResultException ex)
+            {
+                throw new AIProviderException(ex.Status, ex);
+            }
         }
     }
 }
