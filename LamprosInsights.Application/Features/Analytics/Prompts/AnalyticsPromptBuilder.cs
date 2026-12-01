@@ -1,11 +1,16 @@
-﻿namespace LamprosInsights.Application.Features.Analytics.Prompts;
+﻿using System.Text;
+using LamprosInsights.Application.Features.Analytics.Models;
+
+namespace LamprosInsights.Application.Features.Analytics.Prompts;
 
 public class AnalyticsPromptBuilder
 {
     public string BuildSqlGenerationPrompt(
-        string schema,
+        DatabaseSchema schema,
         string userQuestion)
     {
+        var schemaText = FormatSchema(schema);
+
         return $"""
             You are a senior SQL analytics assistant.
 
@@ -23,12 +28,32 @@ public class AnalyticsPromptBuilder
             - Generate syntactically correct SQL Server syntax
 
             Database Schema:
-            {schema}
+            {schemaText}
 
             User Question:
             {userQuestion}
 
             Return ONLY the SQL query.
             """;
+    }
+
+    // Plain-text schema block. Table name only (no schema prefix); prompt text must stay stable.
+    private static string FormatSchema(DatabaseSchema schema)
+    {
+        var sb = new StringBuilder();
+
+        foreach (var table in schema.Tables)
+        {
+            sb.AppendLine($"Table: {table.Name}");
+
+            foreach (var column in table.Columns)
+            {
+                sb.AppendLine($"- {column.Name} ({column.DataType})");
+            }
+
+            sb.AppendLine();
+        }
+
+        return sb.ToString();
     }
 }

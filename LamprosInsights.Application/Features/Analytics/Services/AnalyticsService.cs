@@ -39,7 +39,7 @@ namespace LamprosInsights.Application.Features.Analytics.Services
         {
             var schema =
             await _schemaProvider
-                .GetSchemaContextAsync(cancellationToken);
+                .GetSchemaAsync(cancellationToken);
 
             var prompt =
                 _promptBuilder.BuildSqlGenerationPrompt(
@@ -51,7 +51,7 @@ namespace LamprosInsights.Application.Features.Analytics.Services
                     prompt,
                     cancellationToken);
 
-            var validation = _sqlValidator.Validate(sql);
+            var validation = _sqlValidator.Validate(sql, schema);
 
             if (!validation.IsValid)
             {

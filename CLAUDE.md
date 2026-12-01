@@ -55,15 +55,16 @@ Copy `LamprosInsights.Api/appsettings.Development.json.example` to `appsettings.
 
 The single vertical slice is `POST /api/analytics/generate-sql` (`AnalyticsController`), orchestrated by `Application/Features/Analytics/Services/AnalyticsService.GenerateSqlAsync`:
 
-1. `ISchemaProvider.GetSchemaContextAsync` — `SqlServerSchemaProvider` reads `INFORMATION_SCHEMA.COLUMNS` and formats it as plain text for the prompt. (A structured `GetSchemaAsync` returning `DatabaseSchema`/`TableSchema`/`ColumnSchema` models is in progress and currently throws `NotImplementedException`.)
-2. `AnalyticsPromptBuilder.BuildSqlGenerationPrompt` — all prompts are centralized in `Application/Features/Analytics/Prompts/`.
+1. `ISchemaProvider.GetSchemaAsync` — `SqlServerSchemaProvider` reads `INFORMATION_SCHEMA.COLUMNS` as the read-only principal and returns a structured `DatabaseSchema` (`TableSchema` with schema name/name/columns). It is fetched once per request and used for both the prompt and validation.
+2. `AnalyticsPromptBuilder.BuildSqlGenerationPrompt` — formats the `DatabaseSchema` as plain text; all prompts are centralized in `Application/Features/Analytics/Prompts/`.
 3. `IAIProvider.GenerateSqlAsync` — `Infrastructure/AI/OpenAI/OpenAIProvider` returns raw SQL text.
-4. `ISqlValidator.Validate` — `SqlServerSqlValidator` (Infrastructure, ADR 0003) parses with ScriptDom (`TSql160Parser`), rejects syntax errors and multiple statements/batches, then applies `SqlServerReadOnlyPolicy` on the AST: a statement-level allow-list (only `SelectStatement`, which covers CTEs and set operations) plus a deny-list for `SELECT ... INTO`, external data access (OPENROWSET/OPENDATASOURCE/OPENQUERY) and linked-server names. Comments are allowed (parser trivia). Database permissions (ADR 0002) are the backstop.
+4. `ISqlValidator.Validate(sql, schema)` — `SqlServerSqlValidator` (Infrastructure, ADR 0003) parses with ScriptDom (`TSql160Parser`), rejects syntax errors and multiple statements/batches, then applies `SqlServerReadOnlyPolicy` on the AST: a statement-level allow-list (only `SelectStatement`, which covers CTEs and set operations) plus a deny-list for `SELECT ... INTO`, external data access (OPENROWSET/OPENDATASOURCE/OPENQUERY) and linked-server names. If that passes, `SqlServerReferencePolicy` checks the AST against the schema snapshot (unknown tables, cross-database names, user-defined functions, sequences, hints, unknown columns where certain). Comments are allowed (parser trivia). Database permissions (ADR 0002) are the backstop.
    Invalid SQL is returned to the caller with errors and is never executed.
   
-   **Current limitation:** Validation is now parser/AST-based, but
-   referenced tables/columns and query shape are not yet validated
-   (LAM-67).
+   **Current limitation:** Validation is parser/AST-based and
+   schema-aware, but column checks are partial by design (only where
+   resolution is certain), so some invalid columns still surface as
+   SQL Server errors.
 
    **Required security standard:** SQL validation must account for
    SQL syntax and statement structure, not rely exclusively on

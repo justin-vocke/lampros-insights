@@ -10,17 +10,31 @@ namespace LamprosInsights.Application.Tests.Fakes;
 
 internal sealed class FakeSchemaProvider : ISchemaProvider
 {
-    public string SchemaContext { get; set; } = "Table: Customers (Id int, Name nvarchar)";
-    public CancellationToken? ReceivedToken { get; private set; }
-
-    public Task<string> GetSchemaContextAsync(CancellationToken cancellationToken = default)
+    public DatabaseSchema Schema { get; set; } = new()
     {
-        ReceivedToken = cancellationToken;
-        return Task.FromResult(SchemaContext);
-    }
+        Tables =
+        [
+            new TableSchema
+            {
+                SchemaName = "dbo",
+                Name = "Customers",
+                Columns =
+                [
+                    new ColumnSchema { Name = "Id", DataType = "int" },
+                    new ColumnSchema { Name = "Name", DataType = "nvarchar" }
+                ]
+            }
+        ]
+    };
+    public CancellationToken? ReceivedToken { get; private set; }
+    public int CallCount { get; private set; }
 
     public Task<DatabaseSchema> GetSchemaAsync(CancellationToken cancellationToken = default)
-        => Task.FromResult(new DatabaseSchema());
+    {
+        CallCount++;
+        ReceivedToken = cancellationToken;
+        return Task.FromResult(Schema);
+    }
 }
 
 internal sealed class FakeAIProvider : IAIProvider
@@ -46,10 +60,12 @@ internal sealed class FakeSqlValidator : ISqlValidator
 {
     public List<string> ErrorsToReturn { get; set; } = [];
     public string? ReceivedSql { get; private set; }
+    public DatabaseSchema? ReceivedSchema { get; private set; }
 
-    public SqlValidationResult Validate(string sql)
+    public SqlValidationResult Validate(string sql, DatabaseSchema schema)
     {
         ReceivedSql = sql;
+        ReceivedSchema = schema;
         var result = new SqlValidationResult();
         result.Errors.AddRange(ErrorsToReturn);
         return result;
