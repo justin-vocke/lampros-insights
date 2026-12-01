@@ -4,7 +4,7 @@ namespace LamprosInsights.Application.Features.Analytics.Exceptions
     /// Thrown when query execution exceeds the configured timeout.
     /// The message is fixed and never contains the SQL.
     /// </summary>
-    public sealed class QueryTimeoutException : Exception
+    public sealed class QueryTimeoutException : AnalyticsException
     {
         public int TimeoutSeconds { get; }
 

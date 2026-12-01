@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using LamprosInsights.Application.Features.Analytics.Dtos;
 using LamprosInsights.Application.Features.Analytics.Exceptions;
+using Microsoft.Extensions.Logging;
 
 namespace LamprosInsights.Api.Tests;
 
@@ -19,6 +20,7 @@ public class ApiErrorHandlingTests : IClassFixture<ApiFactory>
     {
         _factory = factory;
         _factory.Analytics.ExceptionToThrow = null;
+        _factory.Logs.Clear();
         _client = factory.CreateClient(new() { AllowAutoRedirect = false });
     }
 
@@ -114,5 +116,88 @@ public class ApiErrorHandlingTests : IClassFixture<ApiFactory>
         Assert.False(doc.RootElement.GetProperty("isValid").GetBoolean());
         Assert.Equal(1, doc.RootElement.GetProperty("validationErrors").GetArrayLength());
         Assert.False(doc.RootElement.TryGetProperty("errorMessage", out _));
+    }
+
+    private static readonly string[] Forbidden = ["secret", "Password", "prod-sql", "John Smith", "Login failed", "sk-secret"];
+
+    private async Task<(HttpResponseMessage Response, string Raw)> PostWithAsync(Exception ex)
+    {
+        _factory.Analytics.ExceptionToThrow = ex;
+        var response = await _client.PostAsync(GenerateSqlUrl, Json("""{"question":"q"}"""));
+        return (response, await response.Content.ReadAsStringAsync());
+    }
+
+    private void AssertNothingSensitiveLogged()
+    {
+        var entries = _factory.Logs.Entries;
+        Assert.NotEmpty(entries);
+        foreach (var entry in entries)
+        {
+            Assert.Null(entry.Exception);
+            foreach (var word in Forbidden)
+            {
+                Assert.DoesNotContain(word, entry.Everything, StringComparison.OrdinalIgnoreCase);
+            }
+        }
+    }
+
+    private CapturedLogEntry HandlerEntry() =>
+        Assert.Single(_factory.Logs.Entries, e => e.Category.EndsWith(nameof(ErrorHandling.GlobalExceptionHandler)));
+
+    [Fact]
+    public async Task UnhandledException_LogsTypeAndTraceId_ButNoMessagesOrExceptionObjects()
+    {
+        var (_, raw) = await PostWithAsync(new InvalidOperationException(
+            "Password=secret;Server=prod-sql; value 'John Smith'",
+            new Exception("inner secret")));
+        using var doc = JsonDocument.Parse(raw);
+        var traceId = doc.RootElement.GetProperty("traceId").GetString()!;
+
+        AssertNothingSensitiveLogged();
+        var entry = HandlerEntry();
+        Assert.Equal(LogLevel.Error, entry.Level);
+        Assert.Contains("System.InvalidOperationException", entry.Everything);
+        Assert.Contains(traceId, entry.Everything);
+    }
+
+    [Fact]
+    public async Task DataSourceException_LogsErrorNumber_ButNotInnerMessage()
+    {
+        var (response, raw) = await PostWithAsync(
+            new DataSourceException(18456, new Exception("Login failed for user 'secret-user'")));
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        using var doc = JsonDocument.Parse(raw);
+        Assert.Equal("An unexpected error occurred.", doc.RootElement.GetProperty("title").GetString());
+        Assert.Equal("Quote the trace ID when reporting this issue.", doc.RootElement.GetProperty("detail").GetString());
+
+        AssertNothingSensitiveLogged();
+        Assert.DoesNotContain("secret-user", string.Join("\n", _factory.Logs.Entries.Select(e => e.Everything)));
+        var entry = HandlerEntry();
+        Assert.Contains("18456", entry.Everything);
+        Assert.Contains("The data source returned an error.", entry.Everything);
+    }
+
+    [Fact]
+    public async Task AIProviderException_LogsStatusCode_ButNotInnerMessage()
+    {
+        var (response, _) = await PostWithAsync(
+            new AIProviderException(401, new Exception("Incorrect API key provided: sk-secret")));
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        AssertNothingSensitiveLogged();
+        var entry = HandlerEntry();
+        Assert.Contains("401", entry.Everything);
+        Assert.Contains("The AI provider returned an error.", entry.Everything);
+    }
+
+    [Fact]
+    public async Task QueryTimeout_LogsNothingFromInnerException()
+    {
+        var (response, _) = await PostWithAsync(
+            new QueryTimeoutException(30, new Exception("Server=prod-sql;Password=secret")));
+
+        Assert.Equal(HttpStatusCode.GatewayTimeout, response.StatusCode);
+        AssertNothingSensitiveLogged();
     }
 }

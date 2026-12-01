@@ -1,6 +1,7 @@
 ﻿using System.Data;
 using System.Text;
 using LamprosInsights.Application.Features.Analytics.Abstractions;
+using LamprosInsights.Application.Features.Analytics.Exceptions;
 using LamprosInsights.Application.Features.Analytics.Models;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
@@ -39,32 +40,43 @@ public class SqlServerSchemaProvider : ISchemaProvider
                 ORDINAL_POSITION
             """;
 
-        await using var connection =
-            new SqlConnection(_connectionString);
-
-        await connection.OpenAsync(cancellationToken);
-
-        await using var command =
-            new SqlCommand(sql, connection);
-
-        await using var reader =
-            await command.ExecuteReaderAsync(cancellationToken);
-
         var schema = new Dictionary<string, List<string>>();
 
-        while (await reader.ReadAsync(cancellationToken))
+        try
         {
-            var tableName = reader.GetString(0);
-            var columnName = reader.GetString(1);
-            var dataType = reader.GetString(2);
+            await using var connection =
+                new SqlConnection(_connectionString);
 
-            if (!schema.ContainsKey(tableName))
+            await connection.OpenAsync(cancellationToken);
+
+            await using var command =
+                new SqlCommand(sql, connection);
+
+            await using var reader =
+                await command.ExecuteReaderAsync(cancellationToken);
+
+            while (await reader.ReadAsync(cancellationToken))
             {
-                schema[tableName] = [];
-            }
+                var tableName = reader.GetString(0);
+                var columnName = reader.GetString(1);
+                var dataType = reader.GetString(2);
 
-            schema[tableName]
-                .Add($"- {columnName} ({dataType})");
+                if (!schema.ContainsKey(tableName))
+                {
+                    schema[tableName] = [];
+                }
+
+                schema[tableName]
+                    .Add($"- {columnName} ({dataType})");
+            }
+        }
+        catch (SqlException ex) when (cancellationToken.IsCancellationRequested)
+        {
+            throw new OperationCanceledException("The schema request was cancelled.", ex, cancellationToken);
+        }
+        catch (SqlException ex)
+        {
+            throw new DataSourceException(ex.Number, ex);
         }
 
         var sb = new StringBuilder();

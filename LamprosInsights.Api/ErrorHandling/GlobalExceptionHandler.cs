@@ -7,7 +7,7 @@ namespace LamprosInsights.Api.ErrorHandling;
 
 /// <summary>
 /// Converts every unhandled exception into a generic RFC 9457 problem response.
-/// Exception details are logged server-side only and never returned to the client.
+/// Only sanitized exception facts (never messages of vendor exceptions) are logged server-side, and nothing is returned to the client.
 /// </summary>
 public sealed class GlobalExceptionHandler(
     IProblemDetailsService problemDetailsService,
@@ -63,12 +63,19 @@ public sealed class GlobalExceptionHandler(
             return true;
         }
 
+        // Never pass the exception object to the logger: its message chain can hold
+        // customer data, SQL fragments or API keys. Log only sanitized facts.
         logger.LogError(
-            exception,
-            "Unhandled exception. Method: {HttpMethod}, Path: {RequestPath}, TraceId: {TraceId}",
+            "Unhandled exception. ExceptionType: {ExceptionType}, SafeMessage: {SafeMessage}, ProviderErrorNumber: {ProviderErrorNumber}, StatusCode: {StatusCode}, InnerExceptionTypes: {InnerExceptionTypes}, Method: {HttpMethod}, Path: {RequestPath}, TraceId: {TraceId}, StackTrace: {StackTrace}",
+            ExceptionLogDescriber.TypeName(exception),
+            ExceptionLogDescriber.SafeMessage(exception),
+            ExceptionLogDescriber.ProviderErrorNumber(exception),
+            ExceptionLogDescriber.StatusCode(exception),
+            ExceptionLogDescriber.InnerExceptionTypes(exception),
             httpContext.Request.Method,
             httpContext.Request.Path.Value,
-            traceId);
+            traceId,
+            exception.StackTrace);
 
         httpContext.Response.StatusCode = StatusCodes.Status500InternalServerError;
 
