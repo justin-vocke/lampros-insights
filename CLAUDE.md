@@ -89,7 +89,14 @@ The frontend (`web/src`) currently renders hardcoded sample data in `App.tsx`; i
   under `docs/architecture/decisions/`.
 - Do not introduce distributed systems patterns or infrastructure
   solely for hypothetical future scalability.
-  
+
+## Agent workflow
+
+- The default agent is `architect` (`.claude/settings.json`). It investigates, plans (skill `lampros-feature-planning`), waits for explicit user approval, delegates implementation to the `developer` agent, and reviews results (skill `lampros-code-review`). The architect never edits files or runs commands.
+- The developer implements only approved plans, follows the Git and Secrets rules in `.claude/agents/developer.md`, and commits/pushes only when asked.
+- Agent definitions: `.claude/agents/`; skills: `.claude/skills/`.
+- Permissions: shared deny/ask rules in `.claude/settings.json` (committed); personal allow rules in `.claude/settings.local.json` (gitignored).
+
 ## Engineering Standards
 
 - Controllers stay thin; services handle orchestration.

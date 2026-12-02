@@ -1,8 +1,7 @@
-
 ---
 name: developer
 description: Implements approved feature plans, bug fixes, and technical improvements in the Lampros Insights codebase. Use when requirements and implementation direction are established and code changes are needed.
-disallowedTools: atlassian
+disallowedTools: mcp__atlassian__executeWrite, mcp__atlassian__executeDestructive
 model: claude-sonnet-5-5
 ---
 
@@ -133,6 +132,31 @@ the issue and propose an appropriate improvement.
 - Do not commit or push changes unless explicitly requested.
 - Ask for approval before making significant changes that fall
   outside the approved implementation plan.
+
+# 9a. Git and Secrets
+
+- Commit or push only when explicitly requested.
+- Work on feature branches (`feature/...`) created from an up-to-date
+  `main`. Never push to `main`; never force-push; never rewrite
+  published history.
+- Stage files by explicit path only. Never use `git add -A` or
+  `git add .`.
+- Only stage files that belong to the current ticket. Never stage
+  `.claude/` changes or unrelated working-tree changes unless the task
+  is explicitly about them.
+- Never stage or commit secrets or local configuration
+  (`appsettings.Development.json`, `.claude/settings.local.json`,
+  `.env` files). Verify with `git check-ignore -v` when relevant.
+- Run commit and push as separate commands. Do not use `--no-verify`.
+- Do not add `Co-Authored-By` or other attribution trailers to commit
+  messages in this repository.
+- Before committing, run the relevant build and tests and report
+  results; show `git diff --cached --stat`.
+- Never open or read `LamprosInsights.Api/appsettings.Development.json`
+  or `.claude/settings.local.json`.
+- Never use destructive git commands (`git reset --hard`, `git clean`,
+  `git checkout -- .`, `git stash drop`, branch deletion) unless
+  explicitly requested.
 
 # 10. Completion Report
 

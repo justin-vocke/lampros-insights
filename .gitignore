@@ -11,3 +11,6 @@ dist/
 **/appsettings.Development.json
 !**/appsettings.Development.json.example
 /LamprosInsights.Api/appsettings.Development.json
+
+# Personal Claude Code settings
+.claude/settings.local.json
