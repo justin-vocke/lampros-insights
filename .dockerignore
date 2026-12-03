@@ -28,3 +28,12 @@ README.md
 !.git/config
 !.git/packed-refs
 !.git/refs/heads/**
+# Local secrets and config must never enter an image layer
+**/appsettings.Development.json
+**/.env
+**/.env.*
+!**/.env.example
+.claude/
+web/dist
+tests/**/bin
+tests/**/obj

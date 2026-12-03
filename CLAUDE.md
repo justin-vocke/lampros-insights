@@ -41,6 +41,12 @@ npm run lint     # eslint
 ```
 The dev server proxies `/api` to the API at `https://localhost:7030` (run the API with the `https` profile), or to `API_PROXY_TARGET` if set. See `web/.env.example`.
 
+Containers (from repo root, needs Docker Desktop and a `.env` copied from `.env.example`):
+```
+bash scripts/dev.sh up      # or: docker compose up --build -d
+```
+Details: `docs/development/docker.md`.
+
 Tests (from repo root):
 ```
 dotnet test LamprosInsights.sln

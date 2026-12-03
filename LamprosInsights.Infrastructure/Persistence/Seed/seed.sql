@@ -4,18 +4,9 @@
 -- SQL Server
 -- =========================================
 
--- =========================================
--- DROP TABLES (DEV ONLY)
--- =========================================
-
-IF OBJECT_ID('Payments', 'U') IS NOT NULL DROP TABLE Payments;
-IF OBJECT_ID('Invoices', 'U') IS NOT NULL DROP TABLE Invoices;
-IF OBJECT_ID('OrderItems', 'U') IS NOT NULL DROP TABLE OrderItems;
-IF OBJECT_ID('Orders', 'U') IS NOT NULL DROP TABLE Orders;
-IF OBJECT_ID('Products', 'U') IS NOT NULL DROP TABLE Products;
-IF OBJECT_ID('Customers', 'U') IS NOT NULL DROP TABLE Customers;
-IF OBJECT_ID('SalesReps', 'U') IS NOT NULL DROP TABLE SalesReps;
-IF OBJECT_ID('Regions', 'U') IS NOT NULL DROP TABLE Regions;
+-- Seed only when the database is empty (safe to re-run).
+IF NOT EXISTS (SELECT 1 FROM dbo.Regions)
+BEGIN
 
 -- =========================================
 -- SEED REGIONS
@@ -179,6 +170,8 @@ VALUES
 (3, '2025-02-15', 1000.00, 'Bank Transfer'),
 (5, '2025-03-15', 1599.98, 'Credit Card'),
 (6, '2025-03-25', 999.98, 'ACH');
+
+END;
 
 -- =========================================
 -- SAMPLE ANALYTICS QUERIES

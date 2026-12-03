@@ -2,7 +2,7 @@
 
 ## Purpose
 
-`SqlValidator` is a keyword-based check on AI-generated SQL. Database permissions are the final defense behind it: even if a malicious or malformed statement passes validation, the database login running it cannot write or change anything.
+`SqlServerSqlValidator` is a ScriptDom parser/AST-based check on AI-generated SQL (ADR 0003). Database permissions are the final defense behind it: even if a malicious or malformed statement passes validation, the database login running it cannot write or change anything.
 
 The app uses two connection strings:
 
@@ -66,9 +66,13 @@ An explicit allow-list is used instead of `db_datareader` because `db_datareader
 
 Adding a new business table requires adding a `GRANT SELECT` for it to the script and re-running it.
 
+## Containers
+
+With Docker Compose, the `db-init` job creates this principal automatically using the same `create-readonly-principal.sql` script. Only the `api` container receives its connection string. See `docs/development/docker.md`.
+
 ## Manual verification checklist
 
-Connect directly as `lampros_query_reader` in SSMS or sqlcmd (bypassing the app, since `SqlValidator` would block most of these first):
+Connect directly as `lampros_query_reader` in SSMS or sqlcmd (bypassing the app, since `SqlServerSqlValidator` would block most of these first):
 
 - [ ] `SELECT TOP 1 * FROM dbo.Orders;` succeeds.
 - [ ] `SELECT TOP 1 * FROM dbo.AnalyticsQueries;` is denied.
