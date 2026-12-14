@@ -20,6 +20,10 @@ RUN dotnet publish LamprosInsights.Api/LamprosInsights.Api.csproj -c $BUILD_CONF
 FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS final
 WORKDIR /app
 COPY --from=build /app/publish .
+# curl is used by the compose health check. Installed as root, before dropping privileges.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/*
 USER app
 EXPOSE 8080
 ENTRYPOINT ["dotnet", "LamprosInsights.Api.dll"]

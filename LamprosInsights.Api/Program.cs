@@ -5,9 +5,11 @@ using LamprosInsights.Application.Features.Analytics.Services;
 using LamprosInsights.Application.Features.Analytics.Validation;
 using LamprosInsights.Infrastructure.AI.OpenAI;
 using LamprosInsights.Infrastructure.Persistence;
+using LamprosInsights.Infrastructure.Persistence.Health;
 using LamprosInsights.Infrastructure.Persistence.Schema;
 using LamprosInsights.Infrastructure.Persistence.SqlExecution;
 using LamprosInsights.Infrastructure.Persistence.SqlValidation;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -29,6 +31,26 @@ builder.Services.AddDbContext<AnalyticsDbContext>(
             builder.Configuration.GetConnectionString(
                 "DefaultConnection"));
     });
+// Required settings are validated when the host starts (not at Build time), so
+// design-time tooling such as `dotnet ef` can still build the host. Messages name the
+// setting only, never its value.
+builder.Services.AddOptions<OpenAIOptions>()
+    .Bind(builder.Configuration.GetSection(OpenAIOptions.SectionName))
+    .Validate(o => !string.IsNullOrWhiteSpace(o.ApiKey), "OpenAI:ApiKey must be configured.")
+    .Validate(o => !string.IsNullOrWhiteSpace(o.Model), "OpenAI:Model must be configured.")
+    .ValidateOnStart();
+
+builder.Services.AddOptions<AnalyticsConnectionStringOptions>()
+    .Configure(o => o.AnalyticsReadOnly =
+        builder.Configuration.GetConnectionString(ConnectionStringNames.AnalyticsReadOnly))
+    .Validate(
+        o => !string.IsNullOrWhiteSpace(o.AnalyticsReadOnly),
+        "ConnectionStrings:AnalyticsReadOnly must be configured.")
+    .ValidateOnStart();
+
+builder.Services.AddHealthChecks()
+    .AddCheck<SqlServerReadinessCheck>("database", tags: ["ready"]);
+
 builder.Services.AddOptions<QueryExecutionOptions>()
     .Bind(builder.Configuration.GetSection(QueryExecutionOptions.SectionName))
     .Validate(o => o.MaxRows > 0 && o.CommandTimeoutSeconds > 0, "QueryExecution:MaxRows and QueryExecution:CommandTimeoutSeconds must be greater than 0.")
@@ -73,7 +95,17 @@ app.UseAuthorization();
 
 app.MapControllers();
 
+// Liveness runs no checks; readiness runs the database check only. Anonymous, plain status text.
+app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
+app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = r => r.Tags.Contains("ready") });
+
 app.Run();
+
+/// <summary>Holds the read-only connection string solely so it can be validated at startup.</summary>
+internal sealed class AnalyticsConnectionStringOptions
+{
+    public string? AnalyticsReadOnly { get; set; }
+}
 
 // Exposed for WebApplicationFactory in integration tests.
 public partial class Program { }

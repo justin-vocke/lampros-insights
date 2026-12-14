@@ -37,7 +37,20 @@ One command starts SQL Server, the database setup job, the API and the web UI.
 | `db` | SQL Server 2022 Developer, data in the `mssql-data` volume | `localhost,14333` |
 | `db-init` | One-shot job: creates the database, applies EF migrations, creates the read-only login, seeds sample data (only when empty), then exits | none |
 
-The API starts only after `db-init` finishes successfully. Re-running `up` is safe: migrations and the principal script are idempotent and seed data is loaded only into an empty database.
+The API starts only after `db-init` finishes successfully, and `web` starts only after the API reports `healthy`. Re-running `up` is safe: migrations and the principal script are idempotent and seed data is loaded only into an empty database.
+
+## Health checks
+
+The API exposes two anonymous endpoints (not under `/api/`, so the `web` proxy does not forward them):
+
+| Endpoint | Meaning | Checks |
+| --- | --- | --- |
+| `/health/live` | The process is up | none |
+| `/health/ready` | The API can reach the database (`SELECT 1` as the read-only login, 5 second timeout) | database |
+
+Both return only the status text (`Healthy` or `Unhealthy`; HTTP 200 or 503), never details. Compose uses `/health/ready` as the `api` health check (via `curl` inside the container), so `docker compose ps` shows `healthy` once the database is reachable. OpenAI is deliberately not probed. If the database goes down the API turns `unhealthy` after a few failed probes and recovers on its own when the database returns.
+
+The API also validates required settings (`OpenAI:ApiKey`, `OpenAI:Model`, `ConnectionStrings:AnalyticsReadOnly`) at startup and exits with a message naming the missing setting.
 
 ## Commands
 
@@ -66,7 +79,7 @@ The recommended day-to-day mode for development and debugging (breakpoints in Vi
      "DefaultConnection": "Server=localhost,14333;Database=LamprosInsightsDb;User ID=sa;Password=<MSSQL_SA_PASSWORD from .env>;TrustServerCertificate=True;Encrypt=True;",
      "AnalyticsReadOnly": "Server=localhost,14333;Database=LamprosInsightsDb;User ID=lampros_query_reader;Password=<READONLY_PASSWORD from .env>;TrustServerCertificate=True;Encrypt=True;Application Name=LamprosInsights.Query;"
    },
-   "OpenAI": { "ApiKey": "<your OpenAI API key>" }
+   "OpenAI": { "ApiKey": "<your OpenAI API key>", "Model": "gpt-4.1-mini" }
    ```
    - `DefaultConnection` (owner-level `sa`) is used only by `dotnet ef`, never by the running API's query path.
    - If you set `DB_NAME` in `.env`, use that database name instead of `LamprosInsightsDb`.
@@ -97,5 +110,5 @@ Server `localhost,14333`, SQL Server authentication, login `sa`, the password fr
 - The `sa` password is used only by the `db` container and the `db-init` job. This stack is for local development only.
 - The `api` container receives only `ConnectionStrings__AnalyticsReadOnly` (the `lampros_query_reader` login) and `OpenAI__ApiKey`. It never receives `sa` credentials or `DefaultConnection`.
 - Local secrets (`.env`, `appsettings.Development.json`) are excluded from images by `.dockerignore`.
-- TLS and production hardening are out of scope here and tracked in LAM-100 and LAM-96. API health checks and startup retries are tracked in LAM-126.
+- TLS and production hardening are out of scope here and tracked in LAM-100 and LAM-96. Startup retries are not implemented; Compose ordering and the health check cover local development.
 - The non-Docker workflow (`dotnet run`, `npm run dev`, migrations with `dotnet ef`) still works; see `CLAUDE.md`. The recommended variant is [Hybrid: database in Docker, API and UI on your machine](#hybrid-database-in-docker-api-and-ui-on-your-machine). For a manual database, run `seed.sql` after `dotnet ef database update`.

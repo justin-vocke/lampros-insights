@@ -74,6 +74,14 @@ container_state() {
   docker inspect -f '{{.State.Status}} {{.State.ExitCode}}' "$id"
 }
 
+container_health() {
+  # $1 = service; prints the health status ("healthy", "starting", "unhealthy") or "none"
+  local id
+  id="$(docker compose ps -a -q "$1" 2>/dev/null | head -n 1)"
+  if [ -z "$id" ]; then echo "none"; return; fi
+  docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$id"
+}
+
 wait_ready() {
   local waited=0 init api web
   echo "Waiting for the stack to become ready (timeout ${READY_TIMEOUT}s)..."
@@ -88,7 +96,9 @@ wait_ready() {
     esac
     api="$(container_state api)"
     web="$(container_state web)"
-    if [ "${api%% *}" = "running" ] && [ "${web%% *}" = "running" ]; then
+    # web only starts once api reports healthy, so web running implies api ready.
+    if [ "${api%% *}" = "running" ] && [ "${web%% *}" = "running" ] \
+       && [ "$(container_health api)" = "healthy" ]; then
       return 0
     fi
     case "$api$web" in
