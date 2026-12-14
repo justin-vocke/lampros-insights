@@ -51,6 +51,35 @@ bash scripts/dev.sh status
 
 Raw equivalents: `docker compose up --build -d`, `docker compose down`, `docker compose down -v`, `docker compose logs -f [service]`, `docker compose ps -a`.
 
+## Hybrid: database in Docker, API and UI on your machine
+
+The recommended day-to-day mode for development and debugging (breakpoints in Visual Studio). The containerized API is a Release build and must be rebuilt for every code change; locally you just save and run.
+
+1. Start only the database:
+   ```
+   docker compose up -d db db-init
+   ```
+   This works in PowerShell and Git Bash. Compose starts only the named services plus their dependencies, so `api` and `web` stay stopped. `db-init` still creates the database, applies migrations, creates the read-only login and seeds sample data (idempotent). `.env` must still contain `MSSQL_SA_PASSWORD` and `READONLY_PASSWORD` (Compose requires them for interpolation); `OPENAI_API_KEY` is not needed for this command. Check with `bash scripts/dev.sh status` or `docker compose ps -a`: `db` should be healthy and `db-init` should be `Exited (0)`.
+2. Configure `LamprosInsights.Api/appsettings.Development.json` (copy it from `appsettings.Development.json.example`; it is gitignored and must never be committed):
+   ```json
+   "ConnectionStrings": {
+     "DefaultConnection": "Server=localhost,14333;Database=LamprosInsightsDb;User ID=sa;Password=<MSSQL_SA_PASSWORD from .env>;TrustServerCertificate=True;Encrypt=True;",
+     "AnalyticsReadOnly": "Server=localhost,14333;Database=LamprosInsightsDb;User ID=lampros_query_reader;Password=<READONLY_PASSWORD from .env>;TrustServerCertificate=True;Encrypt=True;Application Name=LamprosInsights.Query;"
+   },
+   "OpenAI": { "ApiKey": "<your OpenAI API key>" }
+   ```
+   - `DefaultConnection` (owner-level `sa`) is used only by `dotnet ef`, never by the running API's query path.
+   - If you set `DB_NAME` in `.env`, use that database name instead of `LamprosInsightsDb`.
+3. Run the API with the `https` launch profile: press F5 in Visual Studio, or run `dotnet run --project LamprosInsights.Api --launch-profile https`. It listens on https://localhost:7030 (and http://localhost:5284); Swagger is at https://localhost:7030/swagger.
+4. Run the UI from `web/` with `npm run dev`. The Vite dev server (default port 5173, http://localhost:5173) proxies `/api` to https://localhost:7030, or to `API_PROXY_TARGET` if set (see `web/.env.example`).
+5. Stop the database with `bash scripts/dev.sh down` (or `docker compose down`). The database volume is kept.
+
+Notes:
+
+- Migrations: `db-init` applies the migrations that existed when its image was built, so after you add a migration, `docker compose up -d db db-init` alone reuses the old image and does not apply it. Either run `docker compose up -d --build db db-init` (rebuilds the image from current source and applies it), or run `dotnet ef database update --project LamprosInsights.Infrastructure --startup-project LamprosInsights.Api` against the local database (uses `DefaultConnection`).
+- Debugging: the "Container (Dockerfile)" profile in `launchSettings.json` is Visual Studio's own container debugging profile. It is not wired to the Compose stack: it would not receive the read-only connection string or OpenAI key, and it cannot reach the `db` service by name. Use the `https` profile in hybrid mode instead.
+- Know which API you are hitting. Hybrid: API https://localhost:7030, UI http://localhost:5173. Full container stack: API http://localhost:5080, UI http://localhost:8080. Do not run the `api` container and the local API interchangeably without checking.
+
 ## Connecting with SSMS
 
 Server `localhost,14333`, SQL Server authentication, login `sa`, the password from `.env`, database `LamprosInsightsDb`. Tick "Trust server certificate".
@@ -69,4 +98,4 @@ Server `localhost,14333`, SQL Server authentication, login `sa`, the password fr
 - The `api` container receives only `ConnectionStrings__AnalyticsReadOnly` (the `lampros_query_reader` login) and `OpenAI__ApiKey`. It never receives `sa` credentials or `DefaultConnection`.
 - Local secrets (`.env`, `appsettings.Development.json`) are excluded from images by `.dockerignore`.
 - TLS and production hardening are out of scope here and tracked in LAM-100 and LAM-96. API health checks and startup retries are tracked in LAM-126.
-- The non-Docker workflow (`dotnet run`, `npm run dev`, migrations with `dotnet ef`) still works; see `CLAUDE.md`. For a manual database, run `seed.sql` after `dotnet ef database update`.
+- The non-Docker workflow (`dotnet run`, `npm run dev`, migrations with `dotnet ef`) still works; see `CLAUDE.md`. The recommended variant is [Hybrid: database in Docker, API and UI on your machine](#hybrid-database-in-docker-api-and-ui-on-your-machine). For a manual database, run `seed.sql` after `dotnet ef database update`.

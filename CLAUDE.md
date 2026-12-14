@@ -46,6 +46,7 @@ Containers (from repo root, needs Docker Desktop and a `.env` copied from `.env.
 bash scripts/dev.sh up      # or: docker compose up --build -d
 ```
 Details: `docs/development/docker.md`.
+For day-to-day development and debugging, run only the database in Docker (`docker compose up -d db db-init`) and the API/UI locally; see the hybrid section in `docs/development/docker.md`.
 
 Tests (from repo root):
 ```
