@@ -1,0 +1,61 @@
+# Local development stack: SQL Server + one-shot DB init + API + web UI.
+# Copy .env.example to .env first. See docs/development/docker.md.
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env}
+    ports:
+      - "14333:1433"
+    volumes:
+      - mssql-data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q \"SELECT 1\" || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # Runs once: create database, apply migrations, create read-only login, seed.
+  # The only service that receives the sa password (besides db itself).
+  db-init:
+    build:
+      context: .
+      dockerfile: docker/db-init/Dockerfile
+    environment:
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env}
+      READONLY_PASSWORD: ${READONLY_PASSWORD:?Set READONLY_PASSWORD in .env}
+      DB_NAME: ${DB_NAME:-LamprosInsightsDb}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  # Receives ONLY the read-only connection string and the OpenAI key.
+  api:
+    build:
+      context: .
+      dockerfile: LamprosInsights.Api/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_HTTP_PORTS: "8080"
+      ConnectionStrings__AnalyticsReadOnly: Server=db,1433;Database=${DB_NAME:-LamprosInsightsDb};User ID=lampros_query_reader;Password=${READONLY_PASSWORD:?Set READONLY_PASSWORD in .env};TrustServerCertificate=True;Encrypt=True;Application Name=LamprosInsights.Query;
+      OpenAI__ApiKey: ${OPENAI_API_KEY:?Set OPENAI_API_KEY in .env}
+    ports:
+      - "5080:8080"
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+
+  web:
+    build:
+      context: web
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+
+volumes:
+  mssql-data:
