@@ -11,6 +11,7 @@
     "AnalyticsReadOnly": "Server=YOUR_SERVER;Database=LamprosInsightsDb;User ID=lampros_query_reader;Password=YOUR_READONLY_PASSWORD;TrustServerCertificate=True;Application Name=LamprosInsights.Query;"
   },
   "OpenAI": {
-    "ApiKey": "YOUR_OPENAI_API_KEY"
+    "ApiKey": "YOUR_OPENAI_API_KEY",
+    "Model": "gpt-4.1-mini"
   }
 }

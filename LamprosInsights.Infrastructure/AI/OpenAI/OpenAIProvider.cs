@@ -1,13 +1,8 @@
-﻿using LamprosInsights.Application.Features.Analytics.Abstractions;
+using LamprosInsights.Application.Features.Analytics.Abstractions;
 using LamprosInsights.Application.Features.Analytics.Exceptions;
 using System.ClientModel;
-using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Options;
 using OpenAI.Chat;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace LamprosInsights.Infrastructure.AI.OpenAI
 {
@@ -16,16 +11,25 @@ namespace LamprosInsights.Infrastructure.AI.OpenAI
         private readonly ChatClient _chatClient;
 
         public OpenAIProvider(
-            IConfiguration configuration)
+            IOptions<OpenAIOptions> options)
         {
-            var apiKey =
-                configuration["OpenAI:ApiKey"]
-                ?? throw new InvalidOperationException(
-                    "OpenAI API key not configured.");
+            var value = options.Value;
+
+            if (string.IsNullOrWhiteSpace(value.ApiKey))
+            {
+                throw new InvalidOperationException(
+                    "OpenAI API key not configured (OpenAI:ApiKey).");
+            }
+
+            if (string.IsNullOrWhiteSpace(value.Model))
+            {
+                throw new InvalidOperationException(
+                    "OpenAI model not configured (OpenAI:Model).");
+            }
 
             _chatClient = new ChatClient(
-                model: "gpt-4.1-mini",
-                apiKey: apiKey);
+                model: value.Model,
+                apiKey: value.ApiKey);
         }
 
         public async Task<string> GenerateSqlAsync(

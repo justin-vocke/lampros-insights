@@ -46,6 +46,7 @@ Containers (from repo root, needs Docker Desktop and a `.env` copied from `.env.
 bash scripts/dev.sh up      # or: docker compose up --build -d
 ```
 Details: `docs/development/docker.md`.
+For day-to-day development and debugging, run only the database in Docker (`docker compose up -d db db-init`) and the API/UI locally; see the hybrid section in `docs/development/docker.md`.
 
 Tests (from repo root):
 ```
@@ -55,7 +56,7 @@ Backend unit tests live in `tests/LamprosInsights.Application.Tests` (xUnit, han
 
 ## Configuration
 
-Copy `LamprosInsights.Api/appsettings.Development.json.example` to `appsettings.Development.json` (gitignored) and set `ConnectionStrings:DefaultConnection`, `ConnectionStrings:AnalyticsReadOnly`, and `OpenAI:ApiKey`. `DefaultConnection` is owner-level and used by EF/migrations only. `AnalyticsReadOnly` is used by `SqlServerSqlExecutor` and `SqlServerSchemaProvider` (AI SQL execution + schema discovery) and must use the read-only principal (setup: `docs/database/read-only-principal.md`); there is no fallback to `DefaultConnection`. `OpenAIProvider` reads `OpenAI:ApiKey` directly from `IConfiguration`; `OpenAIOptions` and `OpenAIServiceCollectionExtensions` are empty placeholders.
+Copy `LamprosInsights.Api/appsettings.Development.json.example` to `appsettings.Development.json` (gitignored) or use `dotnet user-secrets`, and set `ConnectionStrings:DefaultConnection`, `ConnectionStrings:AnalyticsReadOnly`, and `OpenAI:ApiKey`. `DefaultConnection` is owner-level and used by EF/migrations only. `AnalyticsReadOnly` is used by `SqlServerSqlExecutor` and `SqlServerSchemaProvider` (AI SQL execution + schema discovery) and must use the read-only principal (setup: `docs/database/read-only-principal.md`); there is no fallback to `DefaultConnection`. `OpenAIProvider` takes `IOptions<OpenAIOptions>` (`OpenAI:ApiKey`, required; `OpenAI:Model`, default `gpt-4.1-mini`, set in `appsettings.json`). Required settings (`OpenAI:ApiKey`, `OpenAI:Model`, `ConnectionStrings:AnalyticsReadOnly`) are validated at host start (`ValidateOnStart`), so the app fails fast naming the missing setting, while `dotnet ef` design-time still works. `DefaultConnection` is not in `appsettings.json`; it exists only in your local file (or env) for EF/migrations. `OpenAIServiceCollectionExtensions` is an empty placeholder. Health endpoints: `/health/live` (no checks) and `/health/ready` (database `SELECT 1` as the read-only principal); see `docs/development/docker.md`.
 
 ## Architecture: the question → SQL → results pipeline
 
