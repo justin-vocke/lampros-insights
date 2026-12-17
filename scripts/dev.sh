@@ -7,7 +7,7 @@ export MSYS_NO_PATHCONV=1
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-REQUIRED_KEYS="MSSQL_SA_PASSWORD READONLY_PASSWORD OPENAI_API_KEY"
+REQUIRED_KEYS="MSSQL_SA_PASSWORD READONLY_PASSWORD OPENAI_API_KEY RABBITMQ_USER RABBITMQ_PASSWORD"
 READY_TIMEOUT="${READY_TIMEOUT:-300}"
 
 usage() {
@@ -17,8 +17,8 @@ Usage: scripts/dev.sh <command>
 Commands:
   up               Build and start the stack (default)
   down             Stop the stack (keeps the database volume)
-  reset [--force]  Stop the stack and DELETE the database volume
-  logs [service]   Follow logs (services: db, db-init, api, web)
+  reset [--force]  Stop the stack and DELETE the database and broker volumes
+  logs [service]   Follow logs (services: db, db-init, rabbitmq, api, worker, web)
   status           Show container status
   help             Show this help
 USAGE
@@ -83,7 +83,7 @@ container_health() {
 }
 
 wait_ready() {
-  local waited=0 init api web
+  local waited=0 init api web worker
   echo "Waiting for the stack to become ready (timeout ${READY_TIMEOUT}s)..."
   while [ "$waited" -lt "$READY_TIMEOUT" ]; do
     init="$(container_state db-init)"
@@ -96,12 +96,14 @@ wait_ready() {
     esac
     api="$(container_state api)"
     web="$(container_state web)"
+    worker="$(container_state worker)"
     # web only starts once api reports healthy, so web running implies api ready.
     if [ "${api%% *}" = "running" ] && [ "${web%% *}" = "running" ] \
+       && [ "${worker%% *}" = "running" ] \
        && [ "$(container_health api)" = "healthy" ]; then
       return 0
     fi
-    case "$api$web" in
+    case "$api$web$worker" in
       *exited*|*dead*)
         echo "A service stopped unexpectedly. Run: bash scripts/dev.sh logs" >&2
         exit 1 ;;
@@ -122,6 +124,7 @@ cmd_up() {
   echo "  UI:      http://localhost:8080"
   echo "  Swagger: http://localhost:5080/swagger"
   echo "  SQL:     localhost,14333 (user sa; password from .env)"
+  echo "  RabbitMQ management: http://127.0.0.1:15672 (user/password from .env)"
 }
 
 cmd_down() {
