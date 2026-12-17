@@ -10,6 +10,11 @@
     "DefaultConnection": "Server=YOUR_SERVER;Database=LamprosInsightsDb;Trusted_Connection=True;TrustServerCertificate=True;",
     "AnalyticsReadOnly": "Server=YOUR_SERVER;Database=LamprosInsightsDb;User ID=lampros_query_reader;Password=YOUR_READONLY_PASSWORD;TrustServerCertificate=True;Application Name=LamprosInsights.Query;"
   },
+  "RabbitMq": {
+    "Host": "localhost",
+    "Username": "YOUR_RABBITMQ_USER",
+    "Password": "YOUR_RABBITMQ_PASSWORD"
+  },
   "OpenAI": {
     "ApiKey": "YOUR_OPENAI_API_KEY",
     "Model": "gpt-4.1-mini"
