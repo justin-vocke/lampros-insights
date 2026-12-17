@@ -15,6 +15,8 @@ complexity for the current MVP scope.
 - Backend: .NET 8 Web API, clean architecture (`Api` → `Application` → `Domain`, with `Infrastructure` implementing Application abstractions)
 - AI: OpenAI (`OpenAI` NuGet, `gpt-4.1-mini`), with Azure OpenAI planned (empty `Infrastructure/AI/AzureOpenAI/` folder)
 - Database: SQL Server via EF Core 8
+- Messaging: RabbitMQ with MassTransit 8.x (pinned, Apache-2.0), see ADR 0004 (`docs/architecture/decisions/0004-asynchronous-processing-with-message-broker.md`)
+- Worker: `LamprosInsights.Worker` (.NET Worker Service) hosts message consumers; it references Infrastructure only
 - Frontend: React 19 + Vite + TypeScript in `web/`
 
 ## Commands
@@ -45,18 +47,20 @@ Containers (from repo root, needs Docker Desktop and a `.env` copied from `.env.
 ```
 bash scripts/dev.sh up      # or: docker compose up --build -d
 ```
-Details: `docs/development/docker.md`.
+Starts db, db-init, rabbitmq, api, worker and web. Details: `docs/development/docker.md`.
 For day-to-day development and debugging, run only the database in Docker (`docker compose up -d db db-init`) and the API/UI locally; see the hybrid section in `docs/development/docker.md`.
 
 Tests (from repo root):
 ```
 dotnet test LamprosInsights.sln
 ```
-Backend unit tests live in `tests/LamprosInsights.Application.Tests` (xUnit, hand-written fakes in `Fakes/`, no mocking library). SQL validator tests live in `tests/LamprosInsights.Infrastructure.Tests`. There are no frontend or integration tests yet.
+Backend unit tests live in `tests/LamprosInsights.Application.Tests` (xUnit, hand-written fakes in `Fakes/`, no mocking library). SQL validator tests live in `tests/LamprosInsights.Infrastructure.Tests`. `tests/LamprosInsights.Worker.Tests` covers the worker consumer (MassTransit in-memory harness) and RabbitMQ options validation, and holds an opt-in broker smoke test against the running Compose stack: `LAMPROS_BROKER_SMOKE=1 RabbitMq__Username=... RabbitMq__Password=... dotnet test tests/LamprosInsights.Worker.Tests --filter BrokerSmokeTests` (skipped otherwise). There are no frontend or other integration tests yet.
 
 ## Configuration
 
 Copy `LamprosInsights.Api/appsettings.Development.json.example` to `appsettings.Development.json` (gitignored) or use `dotnet user-secrets`, and set `ConnectionStrings:DefaultConnection`, `ConnectionStrings:AnalyticsReadOnly`, and `OpenAI:ApiKey`. `DefaultConnection` is owner-level and used by EF/migrations only. `AnalyticsReadOnly` is used by `SqlServerSqlExecutor` and `SqlServerSchemaProvider` (AI SQL execution + schema discovery) and must use the read-only principal (setup: `docs/database/read-only-principal.md`); there is no fallback to `DefaultConnection`. `OpenAIProvider` takes `IOptions<OpenAIOptions>` (`OpenAI:ApiKey`, required; `OpenAI:Model`, default `gpt-4.1-mini`, set in `appsettings.json`). Required settings (`OpenAI:ApiKey`, `OpenAI:Model`, `ConnectionStrings:AnalyticsReadOnly`) are validated at host start (`ValidateOnStart`), so the app fails fast naming the missing setting, while `dotnet ef` design-time still works. `DefaultConnection` is not in `appsettings.json`; it exists only in your local file (or env) for EF/migrations. `OpenAIServiceCollectionExtensions` is an empty placeholder. Health endpoints: `/health/live` (no checks) and `/health/ready` (database `SELECT 1` as the read-only principal); see `docs/development/docker.md`.
+
+RabbitMQ settings (`RabbitMq:Host`, `Port`, `VirtualHost`, `Username`, `Password`) are required by both the API and the worker and validated at startup; in containers they come from `RABBITMQ_USER`/`RABBITMQ_PASSWORD` in `.env` (add them to an existing `.env`; see `docs/development/docker.md`).
 
 ## Architecture: the question → SQL → results pipeline
 
@@ -78,6 +82,8 @@ The single vertical slice is `POST /api/analytics/generate-sql` (`AnalyticsContr
    keyword matching. All generated SQL must pass validation before
    execution.
 5. `ISqlExecutor.ExecuteAsync` — `SqlServerSqlExecutor` runs the SQL with raw ADO.NET (`SqlConnection`, not EF) and returns a schema-agnostic `AnalyticsQueryResult` (column definitions + rows as `Dictionary<string, object?>` + timing).
+
+Messaging: `Infrastructure/Messaging/AddLamprosMessaging` registers MassTransit over RabbitMQ for both hosts (API publish-only, worker with consumers). MassTransit/RabbitMQ types must stay in Infrastructure and the host projects, never Application or Domain. The bus health check is tagged `broker`, not `ready`, so `/health/ready` stays database-only.
 
 Interfaces live in `Application/Features/Analytics/Abstractions` (plus `Validation/ISqlValidator`); implementations live in `Infrastructure`; all DI wiring is in `LamprosInsights.Api/Program.cs` (everything scoped). Application code is organized by feature folder (`Features/Analytics/{Abstractions,Dtos,Models,Prompts,Services,Validation}`).
 
