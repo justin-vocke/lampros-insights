@@ -66,6 +66,9 @@ public class HealthEndpointTests
     [Theory]
     [InlineData("ConnectionStrings:AnalyticsReadOnly")]
     [InlineData("OpenAI:ApiKey")]
+    [InlineData("RabbitMq:Host")]
+    [InlineData("RabbitMq:Username")]
+    [InlineData("RabbitMq:Password")]
     public void Startup_Fails_NamingTheSetting_WhenRequiredSettingIsEmpty(string key)
     {
         const string otherSecret = "Password=do-not-leak-me";

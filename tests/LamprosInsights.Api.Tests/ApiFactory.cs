@@ -1,4 +1,5 @@
 using LamprosInsights.Application.Features.Analytics.Abstractions;
+using MassTransit;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -27,7 +28,10 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             {
                 ["ConnectionStrings:DefaultConnection"] = "Server=localhost;Database=Dummy;Trusted_Connection=True;",
                 ["ConnectionStrings:AnalyticsReadOnly"] = "Server=localhost;Database=Dummy;User ID=dummy;Password=dummy;",
-                ["OpenAI:ApiKey"] = "dummy-key"
+                ["OpenAI:ApiKey"] = "dummy-key",
+                ["RabbitMq:Host"] = "localhost",
+                ["RabbitMq:Username"] = "dummy",
+                ["RabbitMq:Password"] = "dummy"
             }));
 
         // Added after the app's own providers; the app's configured log filters still apply.
@@ -37,6 +41,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         {
             services.RemoveAll<IAnalyticsService>();
             services.AddSingleton<IAnalyticsService>(Analytics);
+
+            // Replaces the RabbitMQ transport with the in-memory one: tests never reach a broker.
+            services.AddMassTransitTestHarness();
         });
     }
 }

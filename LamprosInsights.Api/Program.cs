@@ -4,6 +4,7 @@ using LamprosInsights.Application.Features.Analytics.Prompts;
 using LamprosInsights.Application.Features.Analytics.Services;
 using LamprosInsights.Application.Features.Analytics.Validation;
 using LamprosInsights.Infrastructure.AI.OpenAI;
+using LamprosInsights.Infrastructure.Messaging;
 using LamprosInsights.Infrastructure.Persistence;
 using LamprosInsights.Infrastructure.Persistence.Health;
 using LamprosInsights.Infrastructure.Persistence.Schema;
@@ -50,6 +51,10 @@ builder.Services.AddOptions<AnalyticsConnectionStringOptions>()
 
 builder.Services.AddHealthChecks()
     .AddCheck<SqlServerReadinessCheck>("database", tags: ["ready"]);
+
+// Publish-only for now (no consumers). The bus health check is tagged "broker", not "ready",
+// so /health/ready stays database-only and the API keeps serving during a broker outage.
+builder.Services.AddLamprosMessaging(builder.Configuration);
 
 builder.Services.AddOptions<QueryExecutionOptions>()
     .Bind(builder.Configuration.GetSection(QueryExecutionOptions.SectionName))

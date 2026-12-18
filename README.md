@@ -10,7 +10,7 @@ Lampros Insights is an AI analytics platform. You ask a question in natural lang
 | Hybrid (DB in Docker, API/UI local) | Day-to-day development and debugging | [Hybrid section](docs/development/docker.md#hybrid-database-in-docker-api-and-ui-on-your-machine) |
 | No Docker | Your own SQL Server | Commands in [CLAUDE.md](CLAUDE.md) |
 
-Quick start: `cp .env.example .env`, fill in the three required values, then `bash scripts/dev.sh up`. UI: http://localhost:8080.
+Quick start: `cp .env.example .env`, fill in the required values (database passwords, OpenAI key, RabbitMQ user/password), then `bash scripts/dev.sh up`. UI: http://localhost:8080.
 
 ## Configuration
 
@@ -23,6 +23,8 @@ Quick start: `cp .env.example .env`, fill in the three required values, then `ba
 | `ConnectionStrings:AnalyticsReadOnly` | Read-only connection for AI SQL and schema discovery (required) | built by Compose | required |
 | `ConnectionStrings:DefaultConnection` | Owner-level connection, EF migrations only | not given to the API | required for `dotnet ef` only |
 | `QueryExecution:MaxRows` / `CommandTimeoutSeconds` | Result row cap and SQL timeout (defaults 100 / 30) | default | `appsettings.json` |
+| `RABBITMQ_USER` / `RABBITMQ_PASSWORD` | RabbitMQ credentials (required; the `guest` account is not used) | `.env` (broker, API and worker) | `RabbitMq:Username` / `RabbitMq:Password` |
+| `RabbitMq:Host` / `Port` / `VirtualHost` | Broker address (defaults: port 5672, vhost `/`; host is required) | `rabbitmq` (set by Compose) | `RabbitMq:Host` = `localhost` |
 | `DB_NAME` | Database name (default `LamprosInsightsDb`) | `.env` (optional) | inside the connection strings |
 
 "Local / hybrid" values go in `LamprosInsights.Api/appsettings.Development.json` (copy the `.example` file) or `dotnet user-secrets` (the API project has a `UserSecretsId`).
@@ -31,8 +33,12 @@ Quick start: `cp .env.example .env`, fill in the three required values, then `ba
 
 - Never commit `.env` or `appsettings.Development.json`. Both are gitignored and excluded from Docker images.
 - The API never receives `sa` credentials; it runs queries only as the read-only login.
-- The API refuses to start if `OpenAI:ApiKey`, `OpenAI:Model` or `ConnectionStrings:AnalyticsReadOnly` is missing; the error names the setting, never its value.
+- The API refuses to start if `OpenAI:ApiKey`, `OpenAI:Model`, `ConnectionStrings:AnalyticsReadOnly` or `RabbitMq:Host`/`Username`/`Password` is missing; the error names the setting, never its value.
 
 ## Health endpoints
 
-`/health/live` (process is up) and `/health/ready` (database reachable). Details in [docs/development/docker.md](docs/development/docker.md#health-checks).
+`/health/live` (process is up) and `/health/ready` (database reachable; the broker is deliberately not part of readiness). Details in [docs/development/docker.md](docs/development/docker.md#health-checks).
+
+## Messaging
+
+RabbitMQ plus MassTransit 8 (see [ADR 0004](docs/architecture/decisions/0004-asynchronous-processing-with-message-broker.md)). The `LamprosInsights.Worker` project hosts consumers and runs as the `worker` container. An opt-in smoke test proves publish, RabbitMQ and worker consume end to end against the running stack: see [Broker smoke test](docs/development/docker.md#broker-smoke-test).

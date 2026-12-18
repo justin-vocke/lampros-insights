@@ -1,4 +1,4 @@
-# Local development stack: SQL Server + one-shot DB init + API + web UI.
+# Local development stack: SQL Server + one-shot DB init + RabbitMQ + API + worker + web UI.
 # Copy .env.example to .env first. See docs/development/docker.md.
 services:
   db:
@@ -33,7 +33,27 @@ services:
         condition: service_healthy
     restart: "no"
 
-  # Receives ONLY the read-only connection string and the OpenAI key.
+  # Message broker (ADR 0004). Local dev only; ports are bound to localhost.
+  rabbitmq:
+    image: rabbitmq:4.1-management
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?Set RABBITMQ_USER in .env}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+
+  # Receives ONLY the read-only connection string, the OpenAI key and the broker credentials.
+  # No depends_on for rabbitmq: the bus connects and retries in the background and
+  # /health/ready is database-only.
   api:
     build:
       context: .
@@ -43,6 +63,9 @@ services:
       ASPNETCORE_HTTP_PORTS: "8080"
       ConnectionStrings__AnalyticsReadOnly: Server=db,1433;Database=${DB_NAME:-LamprosInsightsDb};User ID=lampros_query_reader;Password=${READONLY_PASSWORD:?Set READONLY_PASSWORD in .env};TrustServerCertificate=True;Encrypt=True;Application Name=LamprosInsights.Query;
       OpenAI__ApiKey: ${OPENAI_API_KEY:?Set OPENAI_API_KEY in .env}
+      RabbitMq__Host: rabbitmq
+      RabbitMq__Username: ${RABBITMQ_USER:?Set RABBITMQ_USER in .env}
+      RabbitMq__Password: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}
     ports:
       - "5080:8080"
     depends_on:
@@ -55,6 +78,20 @@ services:
       retries: 5
       start_period: 20s
 
+  # Background consumer host. Receives ONLY the broker credentials (no database, no OpenAI).
+  worker:
+    build:
+      context: .
+      dockerfile: LamprosInsights.Worker/Dockerfile
+    environment:
+      DOTNET_ENVIRONMENT: Development
+      RabbitMq__Host: rabbitmq
+      RabbitMq__Username: ${RABBITMQ_USER:?Set RABBITMQ_USER in .env}
+      RabbitMq__Password: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
   web:
     build:
       context: web
@@ -66,3 +103,4 @@ services:
 
 volumes:
   mssql-data:
+  rabbitmq-data:
