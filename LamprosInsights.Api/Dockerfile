@@ -8,12 +8,14 @@ WORKDIR /src
 COPY LamprosInsights.Api/LamprosInsights.Api.csproj LamprosInsights.Api/
 COPY LamprosInsights.Application/LamprosInsights.Application.csproj LamprosInsights.Application/
 COPY LamprosInsights.Domain/LamprosInsights.Domain.csproj LamprosInsights.Domain/
+COPY LamprosInsights.Contracts/LamprosInsights.Contracts.csproj LamprosInsights.Contracts/
 COPY LamprosInsights.Infrastructure/LamprosInsights.Infrastructure.csproj LamprosInsights.Infrastructure/
 RUN dotnet restore LamprosInsights.Api/LamprosInsights.Api.csproj
 
 COPY LamprosInsights.Api/ LamprosInsights.Api/
 COPY LamprosInsights.Application/ LamprosInsights.Application/
 COPY LamprosInsights.Domain/ LamprosInsights.Domain/
+COPY LamprosInsights.Contracts/ LamprosInsights.Contracts/
 COPY LamprosInsights.Infrastructure/ LamprosInsights.Infrastructure/
 RUN dotnet publish LamprosInsights.Api/LamprosInsights.Api.csproj -c $BUILD_CONFIGURATION -o /app/publish --no-restore /p:UseAppHost=false
 
