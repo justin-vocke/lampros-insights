@@ -54,7 +54,7 @@ Tests (from repo root):
 ```
 dotnet test LamprosInsights.sln
 ```
-Backend unit tests live in `tests/LamprosInsights.Application.Tests` (xUnit, hand-written fakes in `Fakes/`, no mocking library). SQL validator tests live in `tests/LamprosInsights.Infrastructure.Tests`. `tests/LamprosInsights.Worker.Tests` covers the worker consumer (MassTransit in-memory harness) and RabbitMQ options validation, and holds an opt-in broker smoke test against the running Compose stack: `LAMPROS_BROKER_SMOKE=1 RabbitMq__Username=... RabbitMq__Password=... dotnet test tests/LamprosInsights.Worker.Tests --filter BrokerSmokeTests` (skipped otherwise). There are no frontend or other integration tests yet.
+Backend unit tests live in `tests/LamprosInsights.Application.Tests` (xUnit, hand-written fakes in `Fakes/`, no mocking library). SQL validator tests live in `tests/LamprosInsights.Infrastructure.Tests`. `tests/LamprosInsights.Worker.Tests` covers the worker consumers (MassTransit in-memory harness), RabbitMQ options validation and the message contract golden-JSON/wire-identity tests (`Contracts/`), and holds an opt-in broker smoke test against the running Compose stack: `LAMPROS_BROKER_SMOKE=1 RabbitMq__Username=... RabbitMq__Password=... dotnet test tests/LamprosInsights.Worker.Tests --filter BrokerSmokeTests` (skipped otherwise). There are no frontend or other integration tests yet.
 
 ## Configuration
 
@@ -84,6 +84,8 @@ The single vertical slice is `POST /api/analytics/generate-sql` (`AnalyticsContr
 5. `ISqlExecutor.ExecuteAsync` — `SqlServerSqlExecutor` runs the SQL with raw ADO.NET (`SqlConnection`, not EF) and returns a schema-agnostic `AnalyticsQueryResult` (column definitions + rows as `Dictionary<string, object?>` + timing).
 
 Messaging: `Infrastructure/Messaging/AddLamprosMessaging` registers MassTransit over RabbitMQ for both hosts (API publish-only, worker with consumers). MassTransit/RabbitMQ types must stay in Infrastructure and the host projects, never Application or Domain. The bus health check is tagged `broker`, not `ready`, so `/health/ready` stays database-only.
+
+Message contracts live in the dependency-free `LamprosInsights.Contracts` project (referenced by Infrastructure only; Application and Domain must not reference it or MassTransit). Application publishes through the primitive-only `IQueryExecutionPublisher`, implemented by `MassTransitQueryExecutionPublisher`. Wire identity is namespace + type name, so never rename or move a contract; versioning rules are in ADR 0005 (`docs/architecture/decisions/0005-message-contract-versioning.md`) and the catalogue is in `docs/messaging/contracts.md`.
 
 Interfaces live in `Application/Features/Analytics/Abstractions` (plus `Validation/ISqlValidator`); implementations live in `Infrastructure`; all DI wiring is in `LamprosInsights.Api/Program.cs` (everything scoped). Application code is organized by feature folder (`Features/Analytics/{Abstractions,Dtos,Models,Prompts,Services,Validation}`).
 
