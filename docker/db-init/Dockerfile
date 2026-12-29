@@ -10,6 +10,7 @@ RUN dotnet tool install --global dotnet-ef --version "8.*"
 COPY LamprosInsights.Api/ LamprosInsights.Api/
 COPY LamprosInsights.Application/ LamprosInsights.Application/
 COPY LamprosInsights.Domain/ LamprosInsights.Domain/
+COPY LamprosInsights.Contracts/ LamprosInsights.Contracts/
 COPY LamprosInsights.Infrastructure/ LamprosInsights.Infrastructure/
 
 # The design-time host needs a connection string to construct the DbContext.

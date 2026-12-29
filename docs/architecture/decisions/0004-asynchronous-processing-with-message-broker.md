@@ -16,6 +16,7 @@ Accepted
 - Use **MassTransit 8.x** (open source, Apache-2.0) as the messaging library, with the exact version pinned (currently 8.5.13, `MassTransit.RabbitMQ`). Do not upgrade to 9.x without revisiting this ADR.
 - Add a dedicated worker process, `LamprosInsights.Worker`, hosting the consumers. It is a separate container.
 - MassTransit and RabbitMQ types are confined to `LamprosInsights.Infrastructure` and the host projects (`Api/Program.cs`, `Worker`). Application and Domain never reference them. Application will define its own publishing abstraction (LAM-128/129), implemented in Infrastructure.
+- Message contracts and their versioning rules are covered by [ADR 0005](0005-message-contract-versioning.md).
 - Both hosts register messaging through one extension, `AddLamprosMessaging`, and validate the RabbitMQ settings at startup.
 - API readiness (`/health/ready`) stays database-only. The bus health check is tagged `broker`, not `ready`, so a broker outage does not take the API out of rotation.
 
