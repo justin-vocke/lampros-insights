@@ -12,6 +12,7 @@ using LamprosInsights.Infrastructure.Persistence.SqlExecution;
 using LamprosInsights.Infrastructure.Persistence.SqlValidation;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -55,6 +56,12 @@ builder.Services.AddHealthChecks()
 // Publish-only for now (no consumers). The bus health check is tagged "broker", not "ready",
 // so /health/ready stays database-only and the API keeps serving during a broker outage.
 builder.Services.AddLamprosMessaging(builder.Configuration);
+
+// No endpoint calls the publisher yet; LAM-129 wires it into the asynchronous query flow.
+builder.Services.TryAddSingleton(TimeProvider.System);
+builder.Services.AddScoped<
+    IQueryExecutionPublisher,
+    MassTransitQueryExecutionPublisher>();
 
 builder.Services.AddOptions<QueryExecutionOptions>()
     .Bind(builder.Configuration.GetSection(QueryExecutionOptions.SectionName))
