@@ -23,6 +23,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LamprosInsights.Worker", "L
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LamprosInsights.Worker.Tests", "tests\LamprosInsights.Worker.Tests\LamprosInsights.Worker.Tests.csproj", "{D79F1968-7482-464A-8D0D-43713EB69863}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LamprosInsights.Contracts", "LamprosInsights.Contracts\LamprosInsights.Contracts.csproj", "{43F6BF00-F527-4E35-8C89-25677D801B1D}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -141,6 +143,18 @@ Global
 		{D79F1968-7482-464A-8D0D-43713EB69863}.Release|x64.Build.0 = Release|Any CPU
 		{D79F1968-7482-464A-8D0D-43713EB69863}.Release|x86.ActiveCfg = Release|Any CPU
 		{D79F1968-7482-464A-8D0D-43713EB69863}.Release|x86.Build.0 = Release|Any CPU
+		{43F6BF00-F527-4E35-8C89-25677D801B1D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{43F6BF00-F527-4E35-8C89-25677D801B1D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{43F6BF00-F527-4E35-8C89-25677D801B1D}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{43F6BF00-F527-4E35-8C89-25677D801B1D}.Debug|x64.Build.0 = Debug|Any CPU
+		{43F6BF00-F527-4E35-8C89-25677D801B1D}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{43F6BF00-F527-4E35-8C89-25677D801B1D}.Debug|x86.Build.0 = Debug|Any CPU
+		{43F6BF00-F527-4E35-8C89-25677D801B1D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{43F6BF00-F527-4E35-8C89-25677D801B1D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{43F6BF00-F527-4E35-8C89-25677D801B1D}.Release|x64.ActiveCfg = Release|Any CPU
+		{43F6BF00-F527-4E35-8C89-25677D801B1D}.Release|x64.Build.0 = Release|Any CPU
+		{43F6BF00-F527-4E35-8C89-25677D801B1D}.Release|x86.ActiveCfg = Release|Any CPU
+		{43F6BF00-F527-4E35-8C89-25677D801B1D}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
