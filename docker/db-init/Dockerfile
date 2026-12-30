@@ -30,6 +30,7 @@ USER root
 WORKDIR /init
 COPY --from=migrations /out/migrations.sql ./migrations.sql
 COPY LamprosInsights.Infrastructure/Persistence/Scripts/create-readonly-principal.sql ./create-readonly-principal.sql
+COPY LamprosInsights.Infrastructure/Persistence/Scripts/create-app-principal.sql ./create-app-principal.sql
 COPY LamprosInsights.Infrastructure/Persistence/Seed/seed.sql ./seed.sql
 COPY docker/db-init/init.sh ./init.sh
 USER mssql
