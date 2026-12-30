@@ -3,10 +3,13 @@ using LamprosInsights.Application.Features.Analytics.Abstractions;
 using LamprosInsights.Application.Features.Analytics.Prompts;
 using LamprosInsights.Application.Features.Analytics.Services;
 using LamprosInsights.Application.Features.Analytics.Validation;
+using LamprosInsights.Application.Features.QueryJobs.Abstractions;
+using LamprosInsights.Application.Features.QueryJobs.Services;
 using LamprosInsights.Infrastructure.AI.OpenAI;
 using LamprosInsights.Infrastructure.Messaging;
 using LamprosInsights.Infrastructure.Persistence;
 using LamprosInsights.Infrastructure.Persistence.Health;
+using LamprosInsights.Infrastructure.Persistence.QueryJobs;
 using LamprosInsights.Infrastructure.Persistence.Schema;
 using LamprosInsights.Infrastructure.Persistence.SqlExecution;
 using LamprosInsights.Infrastructure.Persistence.SqlValidation;
@@ -31,7 +34,7 @@ builder.Services.AddDbContext<AnalyticsDbContext>(
     {
         options.UseSqlServer(
             builder.Configuration.GetConnectionString(
-                "DefaultConnection"));
+                ConnectionStringNames.JobStore));
     });
 // Required settings are validated when the host starts (not at Build time), so
 // design-time tooling such as `dotnet ef` can still build the host. Messages name the
@@ -48,6 +51,16 @@ builder.Services.AddOptions<AnalyticsConnectionStringOptions>()
     .Validate(
         o => !string.IsNullOrWhiteSpace(o.AnalyticsReadOnly),
         "ConnectionStrings:AnalyticsReadOnly must be configured.")
+    .ValidateOnStart();
+
+// EF Core runs as the least-privilege app principal (lampros_app, ADR 0006), never the owner.
+// `dotnet ef` uses AnalyticsDbContextDesignTimeFactory with DefaultConnection instead.
+builder.Services.AddOptions<JobStoreConnectionStringOptions>()
+    .Configure(o => o.JobStore =
+        builder.Configuration.GetConnectionString(ConnectionStringNames.JobStore))
+    .Validate(
+        o => !string.IsNullOrWhiteSpace(o.JobStore),
+        "ConnectionStrings:JobStore must be configured.")
     .ValidateOnStart();
 
 builder.Services.AddHealthChecks()
@@ -79,6 +92,14 @@ builder.Services.AddScoped<
 builder.Services.AddScoped<
     ISqlExecutor,
     SqlServerSqlExecutor>();
+
+builder.Services.AddScoped<
+    IQueryJobStore,
+    EfQueryJobStore>();
+
+builder.Services.AddScoped<
+    IQueryJobService,
+    QueryJobService>();
 
 builder.Services.AddScoped<AnalyticsPromptBuilder>();
 
@@ -117,6 +138,12 @@ app.Run();
 internal sealed class AnalyticsConnectionStringOptions
 {
     public string? AnalyticsReadOnly { get; set; }
+}
+
+/// <summary>Holds the job store connection string solely so it can be validated at startup.</summary>
+internal sealed class JobStoreConnectionStringOptions
+{
+    public string? JobStore { get; set; }
 }
 
 // Exposed for WebApplicationFactory in integration tests.

@@ -65,6 +65,7 @@ public class HealthEndpointTests
 
     [Theory]
     [InlineData("ConnectionStrings:AnalyticsReadOnly")]
+    [InlineData("ConnectionStrings:JobStore")]
     [InlineData("OpenAI:ApiKey")]
     [InlineData("RabbitMq:Host")]
     [InlineData("RabbitMq:Username")]
