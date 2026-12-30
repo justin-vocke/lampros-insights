@@ -1,4 +1,5 @@
 ﻿using LamprosInsights.Domain.Analytics;
+using LamprosInsights.Domain.QueryJobs;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
@@ -30,6 +31,8 @@ namespace LamprosInsights.Infrastructure.Persistence
 
         public DbSet<Payment> Payments => Set<Payment>();
         public DbSet<AnalyticsQueries> AnalyticsQueries => Set<AnalyticsQueries>();
+
+        public DbSet<QueryJob> QueryJobs => Set<QueryJob>();
 
         protected override void OnModelCreating(
             ModelBuilder modelBuilder)
