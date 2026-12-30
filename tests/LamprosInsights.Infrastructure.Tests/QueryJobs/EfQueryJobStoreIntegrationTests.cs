@@ -160,7 +160,7 @@ public sealed class EfQueryJobStoreIntegrationTests : IDisposable
             Assert.Equal(PermissionDenied, ex.Number);
         }
 
-        await using (var select = new SqlCommand("SELECT TOP 1 Id FROM dbo.Customers", connection))
+        await using (var select = new SqlCommand("SELECT TOP 1 * FROM dbo.Customers", connection))
         {
             var ex = await Assert.ThrowsAsync<SqlException>(() => select.ExecuteScalarAsync());
             Assert.Equal(PermissionDenied, ex.Number);
