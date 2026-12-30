@@ -11,6 +11,8 @@ The app uses two connection strings:
 | `DefaultConnection` | EF Core, migrations | Owner-level (e.g. Windows auth) |
 | `AnalyticsReadOnly` | `SqlServerSqlExecutor` (AI query execution) and `SqlServerSchemaProvider` (schema discovery) | `lampros_query_reader`, read-only |
 
+The runtime job store uses a third, separate principal (`lampros_app`, see `docs/database/app-principal.md` and ADR 0006). The read-only principal is never granted access to `QueryJobs`, so AI-generated SQL cannot read stored questions. The table above lists `DefaultConnection` as used by EF; at runtime EF now uses `JobStore`, and `DefaultConnection` is read only by `dotnet ef`.
+
 If `ConnectionStrings:AnalyticsReadOnly` is missing, the app fails with an `InvalidOperationException`. It never falls back to `DefaultConnection`. See ADR 0002.
 
 ## Prerequisite: mixed-mode authentication
