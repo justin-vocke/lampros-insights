@@ -3,7 +3,10 @@
     "LogLevel": {
       "Default": "Information",
       "Microsoft.AspNetCore": "Warning",
-      "Microsoft.AspNetCore.Diagnostics.ExceptionHandlerMiddleware": "None"
+      "Microsoft.AspNetCore.Diagnostics.ExceptionHandlerMiddleware": "None",
+      "Microsoft.EntityFrameworkCore.Database.Command": "None",
+      "Microsoft.EntityFrameworkCore.Database.Connection": "None",
+      "Microsoft.EntityFrameworkCore.Query": "None"
     }
   },
   "ConnectionStrings": {
