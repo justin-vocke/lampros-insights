@@ -33,7 +33,7 @@ Run once per environment, as an administrator, after migrations have created the
 sqlcmd -S <server> -E -i LamprosInsights.Infrastructure/Persistence/Scripts/create-readonly-principal.sql -v DatabaseName="LamprosInsightsDb" ReadOnlyPassword="<strong password>"
 ```
 
-Both variables (`DatabaseName` and `ReadOnlyPassword`) are required. The script is idempotent. The password is applied only when the login is first created; rotate it later with `ALTER LOGIN`.
+Both variables (`DatabaseName` and `ReadOnlyPassword`) are required. The script is idempotent. The password is applied only when the login is first created; rotate it later with `ALTER LOGIN [lampros_query_reader] WITH PASSWORD = '<new password>';` run as `sa` (it may land in shell history). In Compose, changing `READONLY_PASSWORD` in `.env` on an existing volume has no effect and causes login failures (SQL error 18456, API 500); use the `ALTER LOGIN` above or `bash scripts/dev.sh reset` (wipes local data; the seed is recreated).
 
 The password must not contain a single quote (`'`) or double quote (`"`), and must satisfy the Windows password policy because `CHECK_POLICY = ON`.
 

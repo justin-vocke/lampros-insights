@@ -36,6 +36,13 @@ Server=<server>;Database=LamprosInsightsDb;User ID=lampros_app;Password=<APP_DB_
 
 Never point `JobStore` at a `db_owner` or `sysadmin` account: `DENY` does not apply to them.
 
+## Rotating the password
+
+The script sets the password only when the login is first created. Changing `APP_DB_PASSWORD` in `.env` later has no effect on an existing volume, and the API then fails to log in (SQL error 18456, surfacing as HTTP 500). Either:
+
+- `bash scripts/dev.sh reset` (wipes local data; the seed is recreated), or
+- `ALTER LOGIN [lampros_app] WITH PASSWORD = '<new password>';` run as `sa` (the statement may land in shell history).
+
 ## Integration tests
 
 Opt-in tests prove the grants and the atomic status transitions against a real SQL Server (see CLAUDE.md for the command). They need `LAMPROS_TEST_APP_CONNECTION` and `LAMPROS_TEST_READER_CONNECTION`; `LAMPROS_TEST_OWNER_CONNECTION` is optional and only used to delete the rows the tests inserted, since `lampros_app` cannot delete.
