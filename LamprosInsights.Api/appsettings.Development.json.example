@@ -3,12 +3,16 @@
     "LogLevel": {
       "Default": "Information",
       "Microsoft.AspNetCore": "Warning",
-      "Microsoft.AspNetCore.Diagnostics.ExceptionHandlerMiddleware": "None"
+      "Microsoft.AspNetCore.Diagnostics.ExceptionHandlerMiddleware": "None",
+      "Microsoft.EntityFrameworkCore.Database.Command": "None",
+      "Microsoft.EntityFrameworkCore.Database.Connection": "None",
+      "Microsoft.EntityFrameworkCore.Query": "None"
     }
   },
   "ConnectionStrings": {
     "DefaultConnection": "Server=YOUR_SERVER;Database=LamprosInsightsDb;Trusted_Connection=True;TrustServerCertificate=True;",
-    "AnalyticsReadOnly": "Server=YOUR_SERVER;Database=LamprosInsightsDb;User ID=lampros_query_reader;Password=YOUR_READONLY_PASSWORD;TrustServerCertificate=True;Application Name=LamprosInsights.Query;"
+    "AnalyticsReadOnly": "Server=YOUR_SERVER;Database=LamprosInsightsDb;User ID=lampros_query_reader;Password=YOUR_READONLY_PASSWORD;TrustServerCertificate=True;Application Name=LamprosInsights.Query;",
+    "JobStore": "Server=YOUR_SERVER;Database=LamprosInsightsDb;User ID=lampros_app;Password=YOUR_APP_PASSWORD;TrustServerCertificate=True;Application Name=LamprosInsights.App;"
   },
   "RabbitMq": {
     "Host": "localhost",

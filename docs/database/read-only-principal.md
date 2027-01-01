@@ -11,6 +11,8 @@ The app uses two connection strings:
 | `DefaultConnection` | EF Core, migrations | Owner-level (e.g. Windows auth) |
 | `AnalyticsReadOnly` | `SqlServerSqlExecutor` (AI query execution) and `SqlServerSchemaProvider` (schema discovery) | `lampros_query_reader`, read-only |
 
+The runtime job store uses a third, separate principal (`lampros_app`, see `docs/database/app-principal.md` and ADR 0006). The read-only principal is never granted access to `QueryJobs`, so AI-generated SQL cannot read stored questions. The table above lists `DefaultConnection` as used by EF; at runtime EF now uses `JobStore`, and `DefaultConnection` is read only by `dotnet ef`.
+
 If `ConnectionStrings:AnalyticsReadOnly` is missing, the app fails with an `InvalidOperationException`. It never falls back to `DefaultConnection`. See ADR 0002.
 
 ## Prerequisite: mixed-mode authentication
@@ -31,7 +33,7 @@ Run once per environment, as an administrator, after migrations have created the
 sqlcmd -S <server> -E -i LamprosInsights.Infrastructure/Persistence/Scripts/create-readonly-principal.sql -v DatabaseName="LamprosInsightsDb" ReadOnlyPassword="<strong password>"
 ```
 
-Both variables (`DatabaseName` and `ReadOnlyPassword`) are required. The script is idempotent. The password is applied only when the login is first created; rotate it later with `ALTER LOGIN`.
+Both variables (`DatabaseName` and `ReadOnlyPassword`) are required. The script is idempotent. The password is applied only when the login is first created; rotate it later with `ALTER LOGIN [lampros_query_reader] WITH PASSWORD = '<new password>';` run as `sa` (it may land in shell history). In Compose, changing `READONLY_PASSWORD` in `.env` on an existing volume has no effect and causes login failures (SQL error 18456, API 500); use the `ALTER LOGIN` above or `bash scripts/dev.sh reset` (wipes local data; the seed is recreated).
 
 The password must not contain a single quote (`'`) or double quote (`"`), and must satisfy the Windows password policy because `CHECK_POLICY = ON`.
 

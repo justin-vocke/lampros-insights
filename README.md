@@ -18,10 +18,12 @@ Quick start: `cp .env.example .env`, fill in the required values (database passw
 | --- | --- | --- | --- |
 | `MSSQL_SA_PASSWORD` | SQL Server `sa` password (db and db-init only) | `.env` | not used |
 | `READONLY_PASSWORD` | Password of the `lampros_query_reader` login | `.env` | inside `ConnectionStrings:AnalyticsReadOnly` |
+| `APP_DB_PASSWORD` | Password of the `lampros_app` login (query job persistence) | `.env` | inside `ConnectionStrings:JobStore` |
 | `OPENAI_API_KEY` / `OpenAI:ApiKey` | OpenAI API key (required) | `.env` (`OPENAI_API_KEY`) | `OpenAI:ApiKey` |
 | `OpenAI:Model` | Chat model (default `gpt-4.1-mini`) | default from `appsettings.json` | optional override |
 | `ConnectionStrings:AnalyticsReadOnly` | Read-only connection for AI SQL and schema discovery (required) | built by Compose | required |
-| `ConnectionStrings:DefaultConnection` | Owner-level connection, EF migrations only | not given to the API | required for `dotnet ef` only |
+| `ConnectionStrings:JobStore` | Least-privilege `lampros_app` connection for EF Core job persistence (required) | built by Compose | required |
+| `ConnectionStrings:DefaultConnection` | Owner-level connection, EF migrations only (read by the design-time factory) | not given to the API | required for `dotnet ef` only |
 | `QueryExecution:MaxRows` / `CommandTimeoutSeconds` | Result row cap and SQL timeout (defaults 100 / 30) | default | `appsettings.json` |
 | `RABBITMQ_USER` / `RABBITMQ_PASSWORD` | RabbitMQ credentials (required; the `guest` account is not used) | `.env` (broker, API and worker) | `RabbitMq:Username` / `RabbitMq:Password` |
 | `RabbitMq:Host` / `Port` / `VirtualHost` | Broker address (defaults: port 5672, vhost `/`; host is required) | `rabbitmq` (set by Compose) | `RabbitMq:Host` = `localhost` |
@@ -33,7 +35,7 @@ Quick start: `cp .env.example .env`, fill in the required values (database passw
 
 - Never commit `.env` or `appsettings.Development.json`. Both are gitignored and excluded from Docker images.
 - The API never receives `sa` credentials; it runs queries only as the read-only login.
-- The API refuses to start if `OpenAI:ApiKey`, `OpenAI:Model`, `ConnectionStrings:AnalyticsReadOnly` or `RabbitMq:Host`/`Username`/`Password` is missing; the error names the setting, never its value.
+- The API refuses to start if `OpenAI:ApiKey`, `OpenAI:Model`, `ConnectionStrings:AnalyticsReadOnly`, `ConnectionStrings:JobStore` or `RabbitMq:Host`/`Username`/`Password` is missing; the error names the setting, never its value.
 
 ## Health endpoints
 

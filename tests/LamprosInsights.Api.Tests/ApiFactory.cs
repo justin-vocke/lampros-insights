@@ -1,4 +1,5 @@
 using LamprosInsights.Application.Features.Analytics.Abstractions;
+using LamprosInsights.Application.Features.QueryJobs.Abstractions;
 using MassTransit;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -14,6 +15,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
 {
     public FakeAnalyticsService Analytics { get; } = new();
 
+    public FakeQueryJobService QueryJobs { get; } = new();
+
     public CapturingLoggerProvider Logs { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -27,6 +30,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             config.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["ConnectionStrings:DefaultConnection"] = "Server=localhost;Database=Dummy;Trusted_Connection=True;",
+                ["ConnectionStrings:JobStore"] = "Server=localhost;Database=Dummy;User ID=dummy;Password=dummy;",
                 ["ConnectionStrings:AnalyticsReadOnly"] = "Server=localhost;Database=Dummy;User ID=dummy;Password=dummy;",
                 ["OpenAI:ApiKey"] = "dummy-key",
                 ["RabbitMq:Host"] = "localhost",
@@ -41,6 +45,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         {
             services.RemoveAll<IAnalyticsService>();
             services.AddSingleton<IAnalyticsService>(Analytics);
+
+            services.RemoveAll<IQueryJobService>();
+            services.AddSingleton<IQueryJobService>(QueryJobs);
 
             // Replaces the RabbitMQ transport with the in-memory one: tests never reach a broker.
             services.AddMassTransitTestHarness();
